@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { ArrowRight, BookOpen, CheckCircle2, ClipboardList, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 
 import { WorkspaceNav } from '@/components/workspace-nav';
 import { WorkspaceLoading } from '@/components/workspace-loading';
@@ -59,10 +59,30 @@ export default function FirstFindingsPage() {
   const [existing, setExisting] = useState<Evidence | null>(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const [verifiedScope, setVerifiedScope] = useState('');
+  const [draftScope, setDraftScope] = useState('');
   const [first, setFirst] = useState<FirstFindingsProblem>({ ...EMPTY_FIRST_FINDINGS_PROBLEM });
   const [second, setSecond] = useState<FirstFindingsProblem>({ ...EMPTY_FIRST_FINDINGS_PROBLEM });
   const [teamScope, setTeamScope] = useState('');
   const token = session?.access_token ?? '';
+  const scope = session?.user.id && teamId ? JSON.stringify([session.user.id, teamId]) : '';
+  const answerCount = [first, second].reduce((count, problem) => count + FIRST_FINDINGS_FIELDS.filter(field => problem[field.key].trim()).length, 0) + Number(!!teamScope.trim());
+  const hasUnsavedWork = answerCount > 0 && !existing && draftScope === scope;
+
+  // Never transfer unsaved answers between accounts or teams.
+  useEffect(() => {
+    setFirst({ ...EMPTY_FIRST_FINDINGS_PROBLEM });
+    setSecond({ ...EMPTY_FIRST_FINDINGS_PROBLEM });
+    setTeamScope('');
+    setDraftScope(scope);
+  }, [scope]);
+
+  useEffect(() => {
+    if (!hasUnsavedWork) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedWork]);
 
   useEffect(() => {
     let active = true;
@@ -105,18 +125,19 @@ export default function FirstFindingsPage() {
   }, [token]);
 
   useEffect(() => {
+    setVerifiedScope('');
     if (!token || !teamId || role !== 'STUDENT') { setExisting(null); return; }
     let active = true; setChecking(true); setExisting(null); setSaved(false); setError('');
     void authenticatedApi<Evidence[]>('/projects/' + encodeURIComponent(teamId) + '/versioned-evidence', token)
-      .then(items => { if (active) setExisting(items.find(isFirstFindingsEvidence) ?? null); })
+      .then(items => { if (active) { setExisting(items.find(isFirstFindingsEvidence) ?? null); setVerifiedScope(scope); } })
       .catch(() => { if (active) setError('Could not verify existing evidence. Do not create a duplicate submission until it is checked.'); })
       .finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
-  }, [token, role, teamId]);
+  }, [token, role, teamId, scope]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token || role !== 'STUDENT' || !teamId || checking || saving || existing || error) return;
+    if (!token || role !== 'STUDENT' || !teamId || checking || saving || existing || verifiedScope !== scope || draftScope !== scope || error) return;
     if (!firstFindingsComplete(first, second, teamScope)) {
       setError('Complete both problems and your team’s resource constraints.');
       return;
@@ -139,18 +160,23 @@ export default function FirstFindingsPage() {
       if (!result) throw new Error('The save could not be verified. Reload before trying again.');
       setExisting(result); setSaved(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not confirm the save. Check Evidence before retrying.');
+      // A timed-out write may have succeeded. Require a readback before retrying.
+      setVerifiedScope('');
+      setError('Could not confirm the save. Your answers remain in this page. Recheck saved evidence before retrying.');
+      void cause;
     } finally {
       setSaving(false);
     }
   }
 
   async function verifySaved() {
-    if (!token || !teamId) { window.location.reload(); return; }
-    setChecking(true); setError('');
+    if (!token || !teamId || role !== 'STUDENT') { window.location.reload(); return; }
+    if (checking || saving) return;
+    setChecking(true); setError(''); setVerifiedScope('');
     try {
       const evidence = await authenticatedApi<Evidence[]>('/projects/' + encodeURIComponent(teamId) + '/versioned-evidence', token);
       setExisting(evidence.find(isFirstFindingsEvidence) ?? null);
+      setVerifiedScope(scope);
     } catch {
       setError('Could not verify project data. Do not resubmit until the server responds.');
     } finally { setChecking(false); }
@@ -159,6 +185,7 @@ export default function FirstFindingsPage() {
   const eligible = !!token && role === 'STUDENT' && !!teamId;
   const evidenceHref = teamId ? '/evidence?projectId=' + encodeURIComponent(teamId) : '/evidence';
   const ready = firstFindingsComplete(first, second, teamScope);
+  const canSave = ready && verifiedScope === scope && !error && !saving && !checking;
 
   return <div className="uii-workspace min-h-screen bg-[#faf8f1] text-[#173445]">
     <WorkspaceNav title="Activity 2 · First Findings" role={role === 'STUDENT' ? 'STUDENT' : role === 'LECTURER' ? 'LECTURER' : role === 'ADMIN' ? 'ADMIN' : undefined}
@@ -170,11 +197,11 @@ export default function FirstFindingsPage() {
         <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Activity 2 · First Findings</h1>
         <p className="max-w-3xl text-sm leading-7 text-[#46616b]">Explore <strong>two real-world problems</strong> affecting your community. Support each one with evidence from users before proposing solutions.</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className={panel}><BookOpen className="mb-2" size={22} aria-hidden="true"/><strong>01 · Discover</strong><p className="mt-2 text-sm">Answer six questions for each problem.</p></div>
-        <div className={panel}><ClipboardList className="mb-2" size={22} aria-hidden="true"/><strong>02 · Evidence</strong><p className="mt-2 text-sm">Create a one-slide summary and prepare a two-minute presentation.</p></div>
-        <div className={panel}><ShieldCheck className="mb-2" size={22} aria-hidden="true"/><strong>03 · Submit & Revise</strong><p className="mt-2 text-sm">Save your work, submit a snapshot, and review lecturer feedback.</p></div>
-      </div>
+      <details className="rounded-xl border border-[#d2dcd6] bg-white p-4">
+        <summary className="min-h-11 cursor-pointer font-bold focus-visible:outline-2 focus-visible:outline-offset-2">What will I produce?</summary>
+        <p className="text-sm leading-6">Explore two problems, save your analysis, attach one summary slide, and submit a snapshot for lecturer feedback. Prepare a two-minute presentation.</p>
+        <p className="mt-2 text-sm leading-6"><strong>Why:</strong> evidence helps your team choose a real problem before committing to a solution.</p>
+      </details>
 
       {!authReady && <WorkspaceLoading label="Verifying your account..."/>}
       {authReady && !session && <div className={panel}>
@@ -183,7 +210,7 @@ export default function FirstFindingsPage() {
         <Link className="font-bold underline" href="/learn">Sign in to continue</Link>
       </div>}
       {error && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">
-        {error} <button type="button" className="ml-2 font-bold underline" onClick={() => void verifySaved()}>Recheck saved evidence</button>
+        {error} <button type="button" disabled={checking || saving} className="ml-2 min-h-11 font-bold underline disabled:opacity-50" onClick={() => void verifySaved()}>{eligible ? 'Recheck saved evidence' : 'Try again'}</button>
       </div>}
       {loading && <WorkspaceLoading label="Loading project teams..."/>}
       {session && !loading && role !== 'STUDENT' && <section className={panel}>
@@ -198,9 +225,9 @@ export default function FirstFindingsPage() {
       </section>}
       {eligible && !loading && <section className={panel}>
         <label htmlFor="activity2-team" className="block text-sm font-bold">Your team</label>
-        <select id="activity2-team" value={teamId}
+        <select id="activity2-team" value={teamId} disabled={saving || checking}
           onChange={e => {
-            if (firstFindingsComplete(first, second, teamScope) &&
+            if (hasUnsavedWork &&
                 !window.confirm('Changing teams discards unsaved answers. Continue?')) return;
             setTeamId(e.target.value);
             setFirst({ ...EMPTY_FIRST_FINDINGS_PROBLEM });
@@ -215,7 +242,7 @@ export default function FirstFindingsPage() {
       {eligible && (checking || saving) && <p role="status" className="rounded-xl bg-[#e8f4ec] p-3 text-sm">
         {saving ? 'Saving and verifying the version on the server…' : 'Checking existing saved evidence…'}
       </p>}
-      {eligible && existing && !checking && <section className={panel}>
+      {eligible && existing && !checking && verifiedScope === scope && <section className={panel}>
         <div className="flex items-center gap-2 text-emerald-800"><CheckCircle2 size={23} aria-hidden="true"/><h2 className="text-xl font-black">Activity 2 evidence saved</h2></div>
         <p className="mt-2 text-sm leading-6">
           {saved ? 'The server has confirmed this record.' : 'Your team already has an Activity 2 record.'}
@@ -227,7 +254,14 @@ export default function FirstFindingsPage() {
         </Link>
       </section>}
 
-      {eligible && !checking && !existing && !error && <form onSubmit={event => void save(event)} className="space-y-5">
+      {eligible && !loading && !existing && draftScope === scope && <form onSubmit={event => void save(event)} className="space-y-5">
+        <section className="rounded-xl border border-[#d2dcd6] bg-white p-4" aria-label="Worksheet progress">
+          <label htmlFor="findings-progress" className="block font-bold">{answerCount} of 13 answers filled</label>
+          <progress id="findings-progress" value={answerCount} max={13} className="mt-2 h-3 w-full accent-emerald-700"/>
+          <p className="mt-2 text-sm text-[#46616b]">{hasUnsavedWork ? 'Unsaved answers — keep this page open until the server confirms your save.' : 'Start with Problem 1. You can fill the questions in any order.'}</p>
+          <details className="mt-3 text-sm leading-6"><summary className="min-h-11 cursor-pointer font-bold underline">See an example of evidence</summary><p>Instead of “students need an app”, describe an observed problem: “Three students reported walking between buildings to find a quiet seat.” Record the source without naming interviewees. This is an illustration, not verified project evidence.</p></details>
+        </section>
+        <fieldset disabled={saving || checking} className="space-y-5 min-w-0">
         <ProblemEditor number={1} value={first} change={setFirst}/>
         <ProblemEditor number={2} value={second} change={setSecond}/>
         <section className={panel}>
@@ -239,12 +273,13 @@ export default function FirstFindingsPage() {
           <div className="mt-4 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-950">
             <strong>Required deliverables:</strong> One summary slide and a two-minute presentation. This form saves your analysis of two problems only; attaching the slide and submitting happens next.
           </div>
-          <button type="submit" disabled={!ready || saving || checking}
+          <button type="submit" disabled={!canSave}
             className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#173445] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
             Save Activity 2 Evidence <ArrowRight size={16} aria-hidden="true"/>
           </button>
-          <p className="mt-2 text-xs text-[#526b6b]">Do not submit twice on a slow connection. The system reloads evidence after saving to confirm the version.</p>
+          <p className="mt-2 text-sm text-[#46616b]">{verifiedScope !== scope ? 'Check the server before saving.' : !ready ? 'Fill the remaining answers to enable saving.' : 'Saving creates private evidence, not a submission. Wait for server confirmation.'}</p>
         </section>
+        </fieldset>
       </form>}
       {eligible && <p className="text-xs leading-6 text-[#526b6b]">
         Demo work is never treated as verified results. Lecturer assessment and revision requests take place in /review using the published rubric.
