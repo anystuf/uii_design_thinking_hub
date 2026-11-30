@@ -130,3 +130,70 @@ test('lecturer can inspect two groups without seeing a false submission', async 
   await expect(a.getByRole('link', { name: /View evidence/ }))
     .toHaveAttribute('href', '/evidence?projectId=team-1');
 });
+
+
+test('HCI: uncertain save keeps answers visible and verifies before allowing a retry', async ({ page }) => {
+  test.skip(!!process.env.E2E_BASE_URL, 'Local API fixture only; no live writes');
+  await page.addInitScript(session =>
+    localStorage.setItem('sb-example-auth-token', JSON.stringify(session)), fakeSession());
+  let writes = 0;
+  let stored = false;
+  await page.route('http://localhost:4000/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/me') return route.fulfill({ json: { id: 'fixture', role: 'STUDENT' } });
+    if (path === '/teams/my') return route.fulfill({ json: [{ id: 'team-1', title: 'Pilot Team 1' }] });
+    if (path === '/projects/team-1/versioned-evidence') {
+      if (route.request().method() === 'POST') {
+        writes++;
+        stored = true;
+        // A committed write whose response is lost must not be retried blindly.
+        return route.fulfill({ status: 503, json: { message: 'Temporary failure' } });
+      }
+      return route.fulfill({ json: stored ? [{ id: 'evidence-1', title: FIRST_FINDINGS_TITLE, versions: [{ id: 'v-1', version: 1 }] }] : [] });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/classroom/first-findings');
+  const fields = page.getByRole('group', { name: /^Problem [12]$/ }).locator('textarea');
+  await expect(fields).toHaveCount(12);
+  await expect(fields.first()).toBeEnabled();
+  for (let i = 0; i < 12; i++) await fields.nth(i).fill('Synthetic observation ' + i);
+  await page.getByLabel(/What resources and constraints does your team have/).fill('A week and three team members');
+  await expect(page.getByText('13 of 13 answers filled')).toBeVisible();
+  const save = page.getByRole('button', { name: 'Save Activity 2 Evidence' });
+  await save.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm the save' })).toBeVisible();
+  await expect(fields.first()).toHaveValue('Synthetic observation 0');
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Recheck saved evidence' }).click();
+  await expect(page.getByRole('heading', { name: 'Activity 2 evidence saved' })).toBeVisible();
+  expect(writes).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('HCI: even partially answered work is protected when changing teams', async ({ page }) => {
+  test.skip(!!process.env.E2E_BASE_URL, 'Local API fixture only');
+  await page.addInitScript(session =>
+    localStorage.setItem('sb-example-auth-token', JSON.stringify(session)), fakeSession());
+  await page.route('http://localhost:4000/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/me') return route.fulfill({ json: { id: 'fixture', role: 'STUDENT' } });
+    if (path === '/teams/my') return route.fulfill({ json: [{ id: 'team-1', title: 'Pilot Team 1' }, { id: 'team-2', title: 'Pilot Team 2' }] });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/classroom/first-findings');
+  const first = page.getByRole('group', { name: 'Problem 1', exact: true }).locator('textarea').first();
+  await expect(first).toBeEnabled();
+  await first.fill('A partly completed observation');
+  await expect(page.getByText('1 of 13 answers filled')).toBeVisible();
+  const team = page.getByLabel('Your team');
+  page.once('dialog', async dialog => { expect(dialog.message()).toContain('discards unsaved answers'); await dialog.dismiss(); });
+  await team.selectOption('team-2');
+  await expect(team).toHaveValue('team-1');
+  await expect(first).toHaveValue('A partly completed observation');
+  page.once('dialog', async dialog => { await dialog.accept(); });
+  await team.selectOption('team-2');
+  await expect(team).toHaveValue('team-2');
+  await expect(first).toHaveValue('');
+});
