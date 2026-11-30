@@ -7,6 +7,8 @@ import { ProjectDiscussion } from '@/components/project-discussion';
 import { ExternalCollaborationBoard } from '@/components/external-collaboration-board';
 import { SampleTeamGallery } from '@/components/learning-stage-workbench';
 import { StudioGuidedJourney } from '@/components/studio-guided-journey';
+import { NonLinearModes, type JourneyMode } from '@/components/non-linear-modes';
+import { activityFieldFilled, parseCrazyEight, serializeCrazyEight } from '@/lib/activity-canvas';
 import { getStudioGuidedStep } from '@/lib/studio-guidance';
 import { guideForStage } from '@/lib/stage-experience';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -46,6 +48,7 @@ type ProjectActivity = {
   mode: Mode; status: 'DRAFT' | 'COMPLETED'; createdAt: string; updatedAt: string;
 };
 
+const JOURNEY_STAGE: Record<JourneyMode, Mode> = { empathy:'EMPATHIZE', framing:'DEFINE', ideation:'IDEATE', prototyping:'PROTOTYPE', iteration:'TEST' };
 const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: 'EMPATHIZE', label: 'Empathize', hint: 'Understand real users' },
   { id: 'DEFINE', label: 'Define', hint: 'Synthesize the core need' },
@@ -61,8 +64,8 @@ async function request<T>(token: string, path: string, init?: RequestInit): Prom
 
 const card = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5';
 const input = 'w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-offset-2 focus:outline-[#f37021]';
-const action = 'rounded-xl bg-[#153b77] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#214d91] disabled:cursor-not-allowed disabled:opacity-50';
-const minor = 'rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-[#153b77] hover:bg-[#f5f8fd] disabled:opacity-50';
+const action = 'min-h-11 rounded-xl bg-[#153b77] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#214d91] disabled:cursor-not-allowed disabled:opacity-50';
+const minor = 'min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-[#153b77] hover:bg-[#f5f8fd] disabled:opacity-50';
 
 export default function DesignStudioPage() {
   const [session, setSession] = useState<Session | null>(null);
@@ -90,6 +93,20 @@ export default function DesignStudioPage() {
   const [activeActivity, setActiveActivity] = useState<ProjectActivity | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
+  const [canvasError, setCanvasError] = useState('');
+  const [canvasSaving, setCanvasSaving] = useState(false);
+  const saveLock = useRef(false);
+  const accountScope = session?.user.id ?? '';
+  useEffect(() => {
+    setActiveActivity(null); setAnswers({}); setDirty(false); setCanvasError('');
+    setTeam(null); setActivities([]); setChallenge(null); setMyTeams([]); setUser(null);
+  }, [accountScope]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const [newChallengeTitle, setNewChallengeTitle] = useState('');
   const [newChallengeBrief, setNewChallengeBrief] = useState('');
@@ -116,6 +133,12 @@ export default function DesignStudioPage() {
     myTeams, invitationCount: invitations.length, templates, activities, mode,
   });
   const completedActivities = activities.filter(item => item.status === 'COMPLETED').length;
+  const stageActivities = activities.filter(item => item.mode === mode);
+  const filledFields = activeActivity?.template.fields.filter(field => activityFieldFilled(activeActivity.template.slug, field.key, answers[field.key] ?? '')).length ?? 0;
+  const fieldCount = activeActivity?.template.fields.length ?? 0;
+  const withinLimit = JSON.stringify(answers).length <= 16000;
+  const canComplete = fieldCount > 0 && filledFields === fieldCount && withinLimit;
+  function mayLeaveCanvas() { return !busy && !canvasSaving && (!dirty || window.confirm('Leave this canvas and discard unsaved changes?')); }
 
   useEffect(() => {
     let mounted = true;
@@ -320,31 +343,32 @@ export default function DesignStudioPage() {
   }
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!team) return;
+    event.preventDefault(); if (!team || canvasSaving) return;
     await run(async () => {
       await request(token, '/teams/' + team.id + '/tasks', {
         method: 'POST', body: JSON.stringify({ title: taskTitle, assigneeId: taskAssigneeId || undefined }),
       });
       setTaskTitle(''); setTaskAssigneeId('');
-      await loadTeam(team.id);
+      setTeam(await request<Team>(token, '/teams/' + team.id));
       setNotice('Task created.');
     });
   }
 
   async function updateTask(task: TeamTask) {
-    if (!team) return;
+    if (!team || canvasSaving) return;
     const next = task.status === 'TODO' ? 'IN_PROGRESS' : task.status === 'IN_PROGRESS' ? 'DONE' : 'TODO';
     await run(async () => {
       await request(token, '/teams/' + team.id + '/tasks/' + task.id, {
         method: 'PATCH', body: JSON.stringify({ status: next }),
       });
-      await loadTeam(team.id);
+      setTeam(await request<Team>(token, '/teams/' + team.id));
       setNotice('Task updated.');
     });
   }
 
   async function startActivity(template: Template) {
-    if (!team) return;
+    if (!team || !canEditTeam || !mayLeaveCanvas()) return;
+    setCanvasError('');
     await run(async () => {
       const assignment = assigned.find((item) => item.templateId === template.id && item.publishedAt);
       const created = await request<ProjectActivity>(token, '/projects/' + team.id + '/activities', {
@@ -355,18 +379,20 @@ export default function DesignStudioPage() {
         }),
       });
       setActivities((items) => [created, ...items]);
-      setActiveActivity(created); setAnswers({}); setDirty(false);
+      setActiveActivity(created); setAnswers(created.content); setDirty(false);
       setNotice('Activity draft opened.');
     });
   }
 
   function selectActivity(activity: ProjectActivity) {
-    if (dirty && !window.confirm('Unsaved changes will be lost. Continue?')) return;
+    if (activeActivity?.id === activity.id || !mayLeaveCanvas()) return;
+    setCanvasError('');
     setActiveActivity(activity); setAnswers(activity.content); setDirty(false);
   }
 
   function selectMode(next: Mode) {
-    if (dirty && !window.confirm('Unsaved changes will be lost. Switch stage?')) return;
+    if (next === mode || !mayLeaveCanvas()) return;
+    setCanvasError('');
     setMode(next); setActiveActivity(null); setDirty(false); setAnswers({});
     const params = new URLSearchParams(window.location.search);
     params.set('mode', next);
@@ -385,7 +411,8 @@ export default function DesignStudioPage() {
   }
 
   async function followStudioGuide() {
-    if (busy) return;
+    if (busy || canvasSaving) return;
+    if (dirty && (guidedStep.kind === 'choose-challenge' || guidedStep.kind === 'choose-team') && !mayLeaveCanvas()) return;
     if (guidedStep.kind === 'choose-challenge' && guidedStep.resourceId) {
       await run(async () => { await loadChallenge(guidedStep.resourceId!); });
       guideTo('studio-challenge-detail');
@@ -414,20 +441,24 @@ export default function DesignStudioPage() {
   }
 
   async function saveActivity(completed: boolean) {
-    if (!activeActivity || !team) return;
-    await run(async () => {
+    if (!activeActivity || !team || !canEditTeam || busy || saveLock.current || !withinLimit || (completed && !canComplete)) return;
+    saveLock.current = true; setCanvasSaving(true); setCanvasError(''); clean();
+    try {
+      const status = completed ? 'COMPLETED' : 'DRAFT';
       const saved = await request<ProjectActivity>(token, '/project-activities/' + activeActivity.id, {
-        method: 'PATCH',
-        body: JSON.stringify({ content: answers, status: completed ? 'COMPLETED' : 'DRAFT' }),
+        method: 'PATCH', body: JSON.stringify({ content: answers, status }),
       });
-      setActiveActivity(saved);
+      if (saved.id !== activeActivity.id || saved.status !== status || !saved.content || Object.keys(answers).some(key => saved.content[key] !== answers[key])) throw new Error('Save response could not be verified.');
+      setActiveActivity(saved); setAnswers(saved.content);
       setActivities((items) => items.map((item) => item.id === saved.id ? saved : item));
-      setDirty(false); setNotice(completed ? 'Activity completed.' : 'Draft saved on the server.');
-    });
+      setDirty(false); setNotice(completed ? 'Activity completed. Evidence submission is separate.' : 'Draft saved on the server.');
+    } catch {
+      setCanvasError('Could not confirm the save. Your edits are still in this page. You can retry saving this same activity.');
+    } finally { saveLock.current = false; setCanvasSaving(false); }
   }
 
   return (
-    <div className="uii-workspace min-h-screen bg-[#f6f8fc] text-[#12284a]">
+    <div className="uii-workspace min-h-screen bg-[#faf8f1] text-[#173445]">
       <WorkspaceNav title="Project Workspace" role={user?.role} guest={authReady && !session} />
 
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-5 sm:py-8">
@@ -473,8 +504,9 @@ export default function DesignStudioPage() {
               <aside className="space-y-5">
                 <section className={card}>
                   <label htmlFor="course" className="mb-2 block text-sm font-bold">Courses</label>
-                  <select id="course" className={input} value={courseId} onChange={(event) => {
-                    setCourseId(event.target.value); setChallenge(null); setTeam(null); setActiveActivity(null);
+                  <select id="course" className={input} value={courseId} disabled={busy || canvasSaving} onChange={(event) => {
+                    if (!mayLeaveCanvas()) return;
+                    setCourseId(event.target.value); setChallenge(null); setTeam(null); setActiveActivity(null); setAnswers({}); setDirty(false); setCanvasError('');
                   }}>
                     {!courses.length && <option value="">No enrolled courses</option>}
                     {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
@@ -485,7 +517,7 @@ export default function DesignStudioPage() {
                   <h3 className="mb-3 flex items-center gap-2 font-bold"><Lightbulb size={18}/> Design Challenges</h3>
                   <div className="space-y-2">
                     {challenges.map((item) => (
-                      <button key={item.id} onClick={() => void run(async () => { await loadChallenge(item.id); })}
+                      <button key={item.id} disabled={busy || canvasSaving} onClick={() => { if (mayLeaveCanvas()) void run(async () => { await loadChallenge(item.id); }); }}
                         className={'w-full rounded-xl border p-3 text-left text-sm hover:border-[#153b77] ' + (challenge?.id === item.id ? 'border-[#153b77] bg-[#eff4fb]' : 'bg-white')}>
                         <span className="block font-bold">{item.title}</span>
                         <span className="mt-1 block text-xs text-slate-600">{item.status}</span>
@@ -559,7 +591,7 @@ export default function DesignStudioPage() {
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {teams.map((item) => <button key={item.id} className={team?.id === item.id ? action : minor}
-                          onClick={() => void run(async () => { await loadTeam(item.id); })}>{item.title}</button>)}
+                          disabled={busy || canvasSaving} onClick={() => { if (mayLeaveCanvas()) void run(async () => { await loadTeam(item.id); }); }}>{item.title}</button>)}
                       </div>
                       {isStudent && challenge.status === 'PUBLISHED' && !myTeams.some(item => item.challengeId === challenge.id) && (
                         <form id="studio-create-team" tabIndex={-1} onSubmit={(event) => void createTeam(event)} className="mt-4 flex flex-wrap gap-2">
@@ -641,15 +673,17 @@ export default function DesignStudioPage() {
                               </button>
                             ))}
                           </div>
+                          <details className="mb-5 rounded-xl border border-[#d2dcd6] bg-[#faf8f1] p-3"><summary className="min-h-11 cursor-pointer font-bold focus-visible:outline-2">Explore the infinity journey</summary><NonLinearModes compact onSelect={next => selectMode(JOURNEY_STAGE[next])}/></details>
                           <h3 className="text-xl font-extrabold">{MODES.find((m) => m.id === mode)?.label} Workspace</h3>
                           <p className="mt-2 text-sm font-bold text-[#274951]">{guideForStage(mode).question}</p>
                           <p className="mt-1 text-xs leading-6 text-[#65757a]">Deliverable: {guideForStage(mode).deliverable}</p>
                           <div className="mt-3 grid gap-2 sm:grid-cols-3">
                             {guideForStage(mode).prompts.map((q,i)=><p key={q} className="rounded-xl border border-[#dce5df] bg-[#fbfaf5] p-3 text-xs leading-6"><span className="font-black text-[#a94330]">0{i+1}. </span>{q}</p>)}
                           </div>
+                          <p className="mt-3 text-sm font-semibold text-[#365d57]">Use a real team activity below to keep your work. Demo practice is optional and is not saved to this project.</p>
                            <Link href={"/demo?tool="+encodeURIComponent(mode==="EMPATHIZE"?"Empathy Map":mode==="DEFINE"?"POV Builder":mode==="IDEATE"?"Crazy 8s":mode==="PROTOTYPE"?"Storyboard":"Feedback Canvas")+"#tools"}
                              className="my-3 inline-flex min-h-11 items-center rounded-full border border-[#aacabd] bg-[#eaf5e6] px-4 text-xs font-black text-[#173445]">
-                             Open the practice canvas for {mode} ↗
+                             Try a separate demo (not saved) ↗
                            </Link>
                           <p className="mb-4 text-sm text-slate-600">{MODES.find((m) => m.id === mode)?.hint} · You can revisit any stage.</p>
 
@@ -658,16 +692,17 @@ export default function DesignStudioPage() {
                               <div key={template.id} className="rounded-xl border border-[#e6eaf2] bg-[#fbfcfe] p-4">
                                 <p className="font-bold">{template.name}</p>
                                 <p className="my-2 text-xs leading-5 text-slate-600">{template.instructions}</p>
-                                {canEditTeam && <button disabled={busy} className={minor} onClick={() => void startActivity(template)}><Plus size={14} className="mr-1 inline"/> Start</button>}
+                                {canEditTeam && <button disabled={busy || canvasSaving} className={stageActivities.some(item => item.templateId === template.id && item.status === "DRAFT") ? minor : action} onClick={() => { const existing = stageActivities.find(item => item.templateId === template.id && item.status === "DRAFT"); if (existing) selectActivity(existing); else void startActivity(template); }}><Plus size={14} className="mr-1 inline" aria-hidden="true"/>{stageActivities.some(item => item.templateId === template.id && item.status === "DRAFT") ? "Resume draft" : "Start team canvas"}</button>}
                                 {assigned.some((a) => a.templateId === template.id) && <p className="mt-2 text-xs font-semibold text-emerald-700">Assigned by lecturer</p>}
                               </div>
                             ))}
                           </div>
 
+                          {!templates.some(item => item.mode === mode) && <p role="status" className="mb-4 text-sm text-slate-600">No active template is available for this mode. Ask your lecturer before creating evidence.</p>}
                           <h4 className="mb-2 text-sm font-bold">Saved activities</h4>
                           <div className="mb-5 flex flex-wrap gap-2">
                             {activities.filter((a) => a.mode === mode).map((a) => (
-                              <button key={a.id} className={activeActivity?.id === a.id ? action : minor} onClick={() => selectActivity(a)}>
+                              <button key={a.id} disabled={busy || canvasSaving} aria-pressed={activeActivity?.id === a.id} className={activeActivity?.id === a.id ? action : minor} onClick={() => selectActivity(a)}>
                                 <FileText size={14} className="mr-1 inline"/>{a.template.name} · {a.status}
                               </button>
                             ))}
@@ -679,25 +714,32 @@ export default function DesignStudioPage() {
                                 <h4 className="text-lg font-bold">{activeActivity.template.name}</h4>
                                 <p className="mt-1 text-xs text-slate-600">{activeActivity.template.instructions}</p>
                               </div>
+                              <div className="rounded-xl border bg-white p-3"><label htmlFor="canvas-progress" className="text-sm font-bold">{filledFields} of {fieldCount} fields filled</label><progress id="canvas-progress" value={filledFields} max={Math.max(1,fieldCount)} className="mt-2 h-3 w-full accent-emerald-700"/><p className="mt-1 text-xs text-slate-600">Field completion is not submission or assessment.</p></div>
                               <div className="grid gap-3 sm:grid-cols-2">
-                              {activeActivity.template.fields.map((field, fieldIndex) => (
-                                <label key={field.key} className="min-w-0 rounded-2xl border border-[#d3deda] p-4 text-sm font-extrabold text-[#173445]" style={{backgroundColor:["#ffe4b8","#c5edf1","#f7d7e2","#dcefc9"][fieldIndex%4]}}>{field.label}
+                              {activeActivity.template.fields.map((field, fieldIndex) => {
+                                const ideas = activeActivity.template.slug === "idea-cards" && field.key === "ideas" ? parseCrazyEight(answers[field.key] ?? "") : null;
+                                if (ideas) return <fieldset key={field.key} className="min-w-0 rounded-2xl border border-[#d3deda] bg-[#e4e3fb] p-3 sm:col-span-2" disabled={!canEditTeam || busy || canvasSaving}><legend className="font-bold">Crazy 8s · Eight text sketches</legend><p className="mb-3 text-sm">Explore eight different ideas. Use brief text sketches; no timer or drawing required.</p><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{ideas.map((idea,index) => <label key={index} className="min-w-0 rounded-xl bg-white p-3 text-sm font-bold">Idea {index+1}<textarea rows={3} maxLength={500} className={input+" mt-2 bg-white font-normal"} value={idea} onChange={event => { const next = [...ideas]; next[index] = event.target.value; setAnswers(prev => ({...prev,[field.key]:serializeCrazyEight(next)})); setDirty(true); }}/></label>)}</div><p className="mt-2 text-sm">{ideas.filter(idea => idea.trim()).length} of 8 ideas filled. Save a draft at any time.</p></fieldset>;
+                                return <label key={field.key} className="min-w-0 rounded-2xl border border-[#d3deda] p-4 text-sm font-extrabold text-[#173445]" style={{backgroundColor:["#ffe4b8","#c5edf1","#f7d7e2","#dcefc9"][fieldIndex%4]}}>{field.label}
                                   {field.type === 'textarea' ?
-                                    <textarea rows={4} maxLength={5000} disabled={!canEditTeam}
+                                    <textarea rows={4} maxLength={5000} disabled={!canEditTeam || busy || canvasSaving}
                                       className={input + ' mt-2'} value={answers[field.key] ?? ''}
                                       onChange={(event) => { setAnswers((prev) => ({ ...prev, [field.key]: event.target.value })); setDirty(true); }}/>
-                                    : <input type="text" maxLength={5000} disabled={!canEditTeam}
+                                    : <input type="text" maxLength={5000} disabled={!canEditTeam || busy || canvasSaving}
                                       className={input + ' mt-2'} value={answers[field.key] ?? ''}
                                       onChange={(event) => { setAnswers((prev) => ({ ...prev, [field.key]: event.target.value })); setDirty(true); }}/>}
-                                </label>
-                              ))}
+                                </label>;
+                              })}
                               </div>
-                              <p className="text-xs leading-6 text-[#65787a]">These entries are saved as team activities on the server. For a detailed empathy map or storyboard, use the Miro canvas in the toolkit.</p>
+                              <p className="text-xs leading-6 text-[#65787a]">Save your team activity on the server, then explicitly create and submit evidence for lecturer review. Do not include interviewee identities.</p>
                               {canEditTeam && <div className="flex flex-wrap gap-3">
-                                <button disabled={busy} className={minor} onClick={() => void saveActivity(false)}><RefreshCcw size={15} className="mr-1 inline"/> Save draft</button>
-                                <button disabled={busy} className={action} onClick={() => void saveActivity(true)}><CheckCircle2 size={15} className="mr-1 inline"/> Complete activity</button>
+                                <button disabled={busy || canvasSaving || !withinLimit} className={minor} onClick={() => void saveActivity(false)}><RefreshCcw size={15} className="mr-1 inline"/> Save draft</button>
+                                <button disabled={busy || canvasSaving || !canComplete} className={action} onClick={() => void saveActivity(true)}><CheckCircle2 size={15} className="mr-1 inline"/> Complete activity</button>
                               </div>}
-                              {dirty && <p className="text-xs font-semibold text-amber-700">You have unsaved changes.</p>}
+                              {canvasError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">{canvasError}</p>}
+                              {!withinLimit && <p role="alert" className="text-sm text-rose-900">Your answers exceed the server limit. Shorten them before saving.</p>}
+                              <p role="status" className="text-sm font-semibold text-[#365d57]">{canvasSaving ? "Saving to server…" : dirty ? "Unsaved changes — keep this page open." : "Server record: " + (activeActivity.status === "COMPLETED" ? "Completed activity" : "Saved draft")}</p>
+                              {canEditTeam && !canComplete && <p className="text-xs text-slate-600">Fill all fields to complete this activity. You can save unfinished work as a draft.</p>}
+                              {activeActivity.status === "COMPLETED" && !dirty && <Link className={action+" inline-flex items-center"} href={"/evidence?projectId="+encodeURIComponent(team.id)}>Continue to Evidence & Feedback</Link>}
                             </div>
                           )}
                         </section>
