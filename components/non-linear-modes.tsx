@@ -18,22 +18,19 @@ const modes = [
 ] as const;
 
 type Mode = (typeof modes)[number];
+export type JourneyMode = Mode['query'];
 
-function ModeCard({ mode, className = "" }: { mode: Mode; className?: string }) {
+function ModeCard({ mode, className = "", onSelect, compact = false }: { mode: Mode; className?: string; onSelect?: (mode: JourneyMode) => void; compact?: boolean }) {
   const Icon = mode.icon;
 
-  return (
-    <Link
-      href={"/demo?course=" + mode.query}
-      className={
-        "group z-10 block min-h-[172px] rounded-[27px] border border-[#213b3b]/10 p-5 text-[#132a35] " +
+  const classes =
+        "group z-10 block w-full rounded-[27px] border border-[#213b3b]/10 text-left text-[#132a35] " +
+        (compact ? "min-h-28 p-4 " : "min-h-[172px] p-5 ") +
         "shadow-[0_16px_38px_rgba(16,47,57,.09)] transition duration-300 " +
         "hover:-translate-y-1.5 hover:shadow-[0_24px_45px_rgba(16,47,57,.16)] " +
         "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#173445] " +
-        className
-      }
-      style={{ backgroundColor: mode.bg }}
-    >
+        "motion-reduce:transition-none motion-reduce:transform-none " + className;
+  const content = <>
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-black tracking-[.035em]">MODE / {mode.number}</span>
         <ArrowUpRight size={19} aria-hidden="true" className="shrink-0 text-[#294751]/70 transition group-hover:translate-x-1 group-hover:-translate-y-1" />
@@ -43,13 +40,14 @@ function ModeCard({ mode, className = "" }: { mode: Mode; className?: string }) 
           <Icon size={26} aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h3 className="text-[22px] font-black leading-tight tracking-[-.035em]">{mode.name}</h3>
+          <span className="block text-[22px] font-black leading-tight tracking-[-.035em]">{mode.name}</span>
           <p className="mt-1 text-[12px] font-bold leading-5">{mode.vi}</p>
           <p className="mt-2 text-[12px] italic leading-5 text-[#34464e]">{mode.phrase}</p>
         </div>
       </div>
-    </Link>
-  );
+    </>;
+  const style = { backgroundColor: mode.bg };
+  return onSelect ? <button type="button" className={classes} style={style} onClick={() => onSelect(mode.query)}>{content}</button> : <Link href={"/demo?course=" + mode.query} className={classes} style={style}>{content}</Link>;
 }
 
 /** The ribbon and its arrows share the same cubic Bezier geometry. */
@@ -180,7 +178,7 @@ function InfinityRibbon({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function NonLinearModes() {
+export function NonLinearModes({ compact = false, onSelect }: { compact?: boolean; onSelect?: (mode: JourneyMode) => void } = {}) {
   const positions = [
     "left-[12%] top-6",
     "left-[1%] top-[348px]",
@@ -191,7 +189,7 @@ export function NonLinearModes() {
 
   return (
     <div aria-label="Five non-linear Design Thinking stages">
-      <div className="relative hidden h-[641px] w-full xl:block">
+      {!compact && <div className="relative hidden h-[641px] w-full xl:block">
         <InfinityRibbon />
         <div className="pointer-events-none absolute left-1/2 top-6 z-20 -translate-x-1/2 text-center">
           <span className="inline-flex whitespace-nowrap rounded-full bg-[#dcefd7] px-5 py-2.5 text-[13px] font-black text-[#245a43] shadow-sm">
@@ -201,11 +199,11 @@ export function NonLinearModes() {
           <ArrowLeftRight aria-hidden="true" className="mx-auto mt-2 text-[#889ba0]" size={24} />
         </div>
         {modes.map((mode, index) => (
-          <ModeCard key={mode.number} mode={mode} className={"absolute w-[285px] " + positions[index]} />
+          <ModeCard key={mode.number} mode={mode} className={"absolute !w-[285px] " + positions[index]} onSelect={onSelect} />
         ))}
-      </div>
+      </div>}
 
-      <div className="xl:hidden">
+      <div className={compact ? "" : "xl:hidden"}>
         <div className="mx-auto max-w-[520px] text-center">
           <span className="inline-flex rounded-full bg-[#dcefd7] px-4 py-2 text-xs font-black text-[#245a43]">
             NON-LINEAR PROCESS
@@ -213,8 +211,8 @@ export function NonLinearModes() {
           <p className="mt-2 text-xs italic text-[#4c6269]">You can start at any stage.</p>
           <InfinityRibbon compact />
         </div>
-        <div className="-mt-1 grid gap-4 sm:grid-cols-2">
-          {modes.map((mode) => <ModeCard key={mode.number} mode={mode} />)}
+        <div className={"-mt-1 grid gap-4 sm:grid-cols-2 " + (compact ? "lg:grid-cols-3" : "")}>
+          {modes.map((mode) => <ModeCard key={mode.number} mode={mode} onSelect={onSelect} compact={compact} />)}
         </div>
       </div>
     </div>
