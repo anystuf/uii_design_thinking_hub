@@ -20,7 +20,7 @@ const sampleQuestions: Record<HubRole,string[]> = {
   ADMIN:["View user accounts","How do I grant lecturer access?","Course creation workflow","Current platform status"],
   MENTOR:["View my projects","How can I review a project?","Guide to Design Studio","Current platform status"],
 };
-const validLinks=new Set(["/","/learn","/demo","/dashboard","/studio","/evidence","/notifications","/review","/admin"]);
+const validLinks=new Set(["/","/learn","/demo","/dashboard","/studio","/evidence","/notifications","/review","/admin","/classroom","/classroom/first-findings"]);
 
 export function respondToGuide(message:string,role:HubRole="GUEST",path="/"): {text:string;href?:string;action?:string} {
   const answer=deterministicGuide(message,role,path);
