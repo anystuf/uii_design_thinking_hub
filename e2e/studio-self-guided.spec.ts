@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { getStudioGuidedStep } from "../lib/studio-guidance";
+import { activityFieldFilled, parseCrazyEight, serializeCrazyEight } from "../lib/activity-canvas";
 
 test("guidance selects genuine next steps without inventing progress or forcing stages", () => {
   const base = {
@@ -45,7 +46,7 @@ test("student explores a real Studio task from existing team to persisted eviden
     fields:[{key:"question",label:"First interview question",type:"textarea"}]};
   type Activity={id:string;templateId:string;template:typeof template;mode:"EMPATHIZE";status:"DRAFT"|"COMPLETED";content:Record<string,string>;createdAt:string;updatedAt:string};
   const activities:Activity[]=[];
-  let created=0, completed=0;
+  let created=0, completed=0, failedOnce=false;
   await page.route("http://localhost:4000/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const method=route.request().method();
@@ -69,6 +70,7 @@ test("student explores a real Studio task from existing team to persisted eviden
       activities.push(a);result=a;
     }else if(path==="/project-activities/activity-1"&&method==="PATCH"){
       const body=route.request().postDataJSON();
+      if (!failedOnce) { failedOnce=true; return route.fulfill({status:503,json:{message:"Temporary failure"}}); }
       const a=activities[0];
       a.content=body.content;a.status=body.status;
       if(body.status==="COMPLETED")completed++;
@@ -91,7 +93,12 @@ test("student explores a real Studio task from existing team to persisted eviden
   await expect(page.getByLabel("First interview question")).toBeVisible();
   expect(created).toBe(1);
   await page.getByLabel("First interview question").fill("When did you last have trouble finding a quiet place?");
-  await page.getByRole("button",{name:/Hoàn thành activity/}).click();
+  await expect(page.getByText("1 of 1 fields filled")).toBeVisible();
+  await page.getByRole("button",{name:"Complete activity"}).click();
+  await expect(page.getByRole("alert").filter({hasText:"Could not confirm the save"})).toBeVisible();
+  await expect(page.getByLabel("First interview question")).toHaveValue("When did you last have trouble finding a quiet place?");
+  expect(completed).toBe(0);
+  await page.getByRole("button",{name:"Complete activity"}).click();
   await expect(guide).toContainText("Bạn đã hoàn thành một hoạt động");
   await expect(guide.getByRole("link",{name:"Lưu minh chứng"}))
     .toHaveAttribute("href","/evidence?projectId=team");
@@ -125,4 +132,18 @@ test("guide is voluntary and advanced methods remain discoverable", async ({page
   await expect(extra).toHaveAttribute("open");
   await extra.getByRole("button",{name:"Ideate"}).click();
   await expect(extra.getByRole("button",{name:"Ideate"})).toHaveAttribute("aria-pressed","true");
+});
+
+
+test("Crazy 8s text sketches preserve legacy idea pools and use the existing string field", () => {
+  const empty = parseCrazyEight("")!;
+  expect(empty).toHaveLength(8);
+  expect(activityFieldFilled("idea-cards", "ideas", serializeCrazyEight(empty))).toBe(false);
+  const ideas = Array.from({length:8}, (_, index) => "Idea " + (index+1));
+  const serialized = serializeCrazyEight(ideas);
+  expect(parseCrazyEight(serialized)).toEqual(ideas);
+  expect(activityFieldFilled("idea-cards", "ideas", serialized)).toBe(true);
+  expect(parseCrazyEight("Legacy brainstorm notes")).toBeNull();
+  expect(activityFieldFilled("idea-cards", "ideas", "Legacy brainstorm notes")).toBe(true);
+  expect(serializeCrazyEight(Array(8).fill("x".repeat(600))).length).toBeLessThan(5000);
 });
