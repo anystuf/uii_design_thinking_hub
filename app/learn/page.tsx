@@ -9,8 +9,9 @@ import { LearningQuestCompass, type FocusStep } from '@/components/learning-ques
 import { StudentNextAction } from '@/components/student-next-action';
 import { DesignThinkingLessonGuide } from '@/components/design-thinking-lesson-guide';
 import { DemoPhoto } from '@/components/demo-photo';
+import { NonLinearModes, type JourneyMode } from '@/components/non-linear-modes';
 import { DEMO_COURSES } from '@/lib/demo-content';
-import { DESIGN_THINKING_KIT, findKitLesson } from '@/lib/design-thinking-learning-kit';
+import { DESIGN_THINKING_KIT, findKitLesson, type ThinkingMode } from '@/lib/design-thinking-learning-kit';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -35,6 +36,23 @@ type Lesson = {
   contentType?: 'VIDEO' | 'ARTICLE' | 'WORKSHOP' | 'TEMPLATE' | 'ASSIGNMENT';
   videoUrl?: string | null; durationMinutes?: number; thumbnailUrl?: string | null; isPreview?: boolean;
 };
+const TOPICS = {
+  foundations: { label: 'Design Thinking', match: /design thinking|human.centred|foundation|tư duy thiết kế/i },
+  empathy: { label: 'Empathize', match: /empath|user research|interview|thấu cảm|nghiên cứu người dùng/i },
+  framing: { label: 'Define', match: /defin|problem fram|point of view|\bpov\b|xác định vấn đề/i },
+  ideation: { label: 'Ideate', match: /ideat|brainstorm|ý tưởng|crazy 8/i },
+  prototyping: { label: 'Prototype', match: /prototyp|storyboard|nguyên mẫu|tạo mẫu/i },
+  iteration: { label: 'Test', match: /\btest(?:ing|s)?\b|iteration|usability|kiểm thử|thử nghiệm/i },
+} as const;
+type Topic = keyof typeof TOPICS;
+const MODE_BY_TOPIC: Record<JourneyMode, ThinkingMode> = { empathy:'EMPATHIZE', framing:'DEFINE', ideation:'IDEATE', prototyping:'PROTOTYPE', iteration:'TEST' };
+function validTopic(value: string | null): Topic | null { return value && Object.prototype.hasOwnProperty.call(TOPICS,value) ? value as Topic : null; }
+function matchesTopic(item: Course, topic: Topic) { return TOPICS[topic].match.test(item.title + ' ' + (item.description ?? '')); }
+function courseIllustration(item: Course) {
+  const topic = (Object.keys(TOPICS) as Topic[]).find(key => key !== 'foundations' && TOPICS[key].match.test(item.title)) ?? (TOPICS.foundations.match.test(item.title) ? 'foundations' : null);
+  return topic ? DEMO_COURSES.find(demo => demo.id === topic) : undefined;
+}
+
 type Enrollment = { id: string; courseId: string; course: Course };
 type Progress = {
   courseId: string; totalLessons: number; completedLessons: number; percent: number;
@@ -73,6 +91,8 @@ export default function LearningFoundationPage() {
     }
   }, [course]);
   const [courseSearch, setCourseSearch] = useState('');
+  const [topic, setTopic] = useState<Topic | null>(null);
+  useEffect(() => { setTopic(validTopic(new URLSearchParams(window.location.search).get('topic'))); }, []);
   const [catalogView, setCatalogView] = useState<'all' | 'enrolled'>('all');
   const [levelFilter, setLevelFilter] = useState('all');
   const [learningView, setLearningView] = useState<'overview' | 'player'>('overview');
@@ -158,6 +178,14 @@ export default function LearningFoundationPage() {
     return () => { active = false; };
   }, [session?.access_token, reload]);
 
+  function chooseJourneyMode(mode: JourneyMode) {
+    const target = course && lessons.find(lesson => findKitLesson(lesson.title)?.mode === MODE_BY_TOPIC[mode] && (isEnrolled || canEditCourse || lesson.isPreview));
+    if (target) { openLesson(target); return; }
+    setTopic(mode); setCourseSearch(''); setLevelFilter('all'); setCatalogView('all');
+    const heading = document.getElementById('course-catalog-title');
+    heading?.focus({ preventScroll: true }); heading?.scrollIntoView({ block: 'start' });
+  }
+
   function clearNotice() { setError(''); setMessage(''); }
   function fail(err: unknown) { setError(err instanceof Error ? err.message : 'Request failed.'); }
   const token = session?.access_token ?? '';
@@ -177,6 +205,7 @@ export default function LearningFoundationPage() {
   }, [course, progress, lessons, user?.role]);
 
   const visibleCourses = courses.filter((item) =>
+    (!topic || matchesTopic(item, topic)) &&
     (item.title + ' ' + (item.description ?? '')).toLocaleLowerCase('vi').includes(courseSearch.trim().toLocaleLowerCase('vi')) &&
     (catalogView === 'all' || enrollments.some((enrollment) => enrollment.courseId === item.id)) &&
     (levelFilter === 'all' || item.level === levelFilter),
@@ -410,11 +439,21 @@ export default function LearningFoundationPage() {
             </ol>
           </section>}
 
+          {user.role === 'STUDENT' && learningView === 'overview' && <section aria-labelledby="learning-journey-map" className="rounded-[24px] border border-[#d2dcd6] bg-[#faf8f1] p-4 sm:p-6">
+            <h2 id="learning-journey-map" className="text-2xl font-black tracking-tight text-[#173445]">One journey. No fixed path.</h2>
+            <p className="mt-2 text-sm leading-6 text-[#46616b]">Choose any mode to open a matching lesson in your selected course, or browse related published course topics. You can always return to your assigned work.</p>
+            <details className="mt-3" open={!course ? true : undefined}>
+              <summary className="min-h-11 cursor-pointer font-bold text-[#173445] focus-visible:outline-2 focus-visible:outline-offset-2">Explore the five learning modes</summary>
+              <NonLinearModes compact onSelect={chooseJourneyMode}/>
+            </details>
+          </section>}
+
           <section id="course-catalog" className="scroll-mt-4 space-y-4" aria-labelledby="course-catalog-title">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div><p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[#ad4007]">COURSE CATALOG</p><h2 id="course-catalog-title" className="mt-1 text-2xl font-extrabold">Explore courses</h2><p className="mt-1 text-sm text-slate-600">Choose a learning pathway that suits you and learn at your own pace.</p></div>
+              <div><p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[#ad4007]">COURSE CATALOG</p><h2 id="course-catalog-title" tabIndex={-1} className="mt-1 text-2xl font-extrabold">Explore courses</h2><p className="mt-1 text-sm text-slate-600">Choose a learning pathway that suits you and learn at your own pace.</p></div>
               <button type="button" disabled={busy} onClick={() => void refreshData()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white px-4 text-sm font-semibold hover:border-blue-400"><RefreshCw size={16} aria-hidden="true"/> Refresh</button>
             </div>
+            {topic && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#b9dacf] bg-[#eaf5ed] p-3 text-sm text-[#173445]"><p role="status">Topic: <strong>{TOPICS[topic].label}</strong> — {visibleCourses.length} matching courses. This is a topic search, not a demo enrollment.</p><button type="button" className="min-h-11 rounded-lg px-3 font-bold underline focus-visible:outline" onClick={() => setTopic(null)}>Browse all courses</button></div>}
             <div className="flex flex-wrap gap-3 rounded-2xl border border-slate-200 bg-white p-4">
               <div className="min-w-[180px] flex-[2]">
                 <label htmlFor="course-search" className="mb-1 block text-sm font-semibold">Find courses</label>
@@ -433,14 +472,12 @@ export default function LearningFoundationPage() {
               </div>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {visibleCourses.map((item, index) => {
+              {visibleCourses.map((item) => {
+                const illustration = courseIllustration(item);
                 const joined = enrollments.find(record => record.courseId === item.id);
                 return <button key={item.id} type="button" disabled={busy} onClick={() => void selectCourse(item.id, undefined, undefined, true)} aria-pressed={course?.id === item.id} className={"group overflow-hidden rounded-[22px] border bg-white text-left shadow-[0_6px_28px_rgba(20,42,78,0.05)] transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline-4 focus-visible:outline-blue-600 " + (course?.id === item.id ? 'border-[#153b77] ring-2 ring-blue-100' : 'border-slate-200')}>
                   <div className="relative flex min-h-[170px] items-end overflow-hidden bg-[#a9dadd] p-5 text-white">
-                    <DemoPhoto src={DEMO_COURSES[index % DEMO_COURSES.length].photo}
-                      alt={"Illustration for Design Thinking course " + item.title}
-                      tint={DEMO_COURSES[index % DEMO_COURSES.length].accent}
-                      className="absolute inset-0 h-full w-full"/>
+                    {illustration ? <DemoPhoto src={illustration.photo} alt="" tint={illustration.accent} className="absolute inset-0 h-full w-full"/> : <div aria-hidden="true" className="absolute inset-0 bg-[#173445]"/>}
                     <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071f37]/80 via-[#1c4055]/20 to-transparent"/>
                     <div className="relative flex w-full items-end justify-between gap-3"><span className="rounded-lg bg-[#0d2a46]/65 px-3 py-1.5 text-xs font-bold backdrop-blur">UII · DESIGN THINKING</span><GraduationCap size={31} aria-hidden="true" className="text-white"/></div>
                   </div>
@@ -454,7 +491,7 @@ export default function LearningFoundationPage() {
                 </button>;
               })}
             </div>
-            {!visibleCourses.length && <div role="status" className="rounded-2xl border border-dashed bg-white p-10 text-center text-sm text-slate-600">{busy ? 'Loading courses…' : courseSearch || levelFilter !== 'all' ? 'No matching courses. Try a different search.' : catalogView === 'enrolled' ? 'You have not enrolled yet. Select All to explore courses.' : 'Courses will appear here after the lecturer publishes them.'}</div>}
+            {!visibleCourses.length && <div role="status" className="rounded-2xl border border-dashed bg-white p-10 text-center text-sm text-slate-600">{busy ? 'Loading courses…' : topic || courseSearch || levelFilter !== 'all' ? 'No matching courses. Clear filters or try a different search.' : catalogView === 'enrolled' ? 'You have not enrolled yet. Select All to explore courses.' : 'Courses will appear here after the lecturer publishes them.'}</div>}
           </section>
 
           {canTeach && <details className="rounded-2xl border bg-white p-5" id="course-authoring">
