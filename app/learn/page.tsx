@@ -401,17 +401,17 @@ export default function LearningFoundationPage() {
   }
 
   return (
-    <div className="uii-workspace min-h-screen bg-[#f5f7fb] text-[#12284a]">
+    <div className="uii-workspace min-h-screen bg-[#faf8f1] text-[#173445]">
       <WorkspaceNav title="Courses" role={user?.role} guest={!session} onSignOut={session ? () => void getSupabaseBrowserClient().auth.signOut() : undefined} />
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1320px] space-y-7 px-4 py-7 sm:px-7 lg:px-9">
         {error && <div role="alert" className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"><AlertCircle size={18} className="shrink-0"/><span>{error}</span></div>}
         {message && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div>}
         {!authReady && <WorkspaceLoading label="Checking sign-in session…"/>}
-        {authReady && !session && <LearningAuthForm />}
+        {authReady && !session && <>{topic && <section className="rounded-2xl border border-[#b9dacf] bg-[#eaf5ed] p-4 text-[#173445]"><h2 className="font-bold">Continue exploring {TOPICS[topic].label}</h2><p className="mt-1 text-sm">Sign in to find real courses on this topic. Demo activity is not transferred as academic progress.</p><Link href={'/demo?course='+encodeURIComponent(topic)} className="mt-2 inline-flex min-h-11 items-center font-bold underline">Return to demo</Link></section>}<LearningAuthForm /></>}
         {session && !user && busy && <WorkspaceLoading label="Verifying your account…"/>}
         {session && !user && error && !busy && <button type="button" onClick={() => setReload(n => n + 1)} className="min-h-11 rounded-xl border bg-white px-4 font-semibold">Retry</button>}
         {session && user && <>
-          <section className="relative flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-[30px] border border-[#b1e0e8] bg-[#bdeaf4] p-6 sm:p-9">
+          <section className="relative flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-[30px] border border-[#b1e0e8] bg-[#bdebf6] p-6 sm:p-9">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.17em] text-[#b94708]">UII · LEARNING EXPERIENCE</p>
               <h1 className="mt-2 text-3xl font-black tracking-[-.05em] sm:text-4xl">Learning Hub</h1>
@@ -423,14 +423,14 @@ export default function LearningFoundationPage() {
             </div>
           </section>
 
-          {user.role === 'STUDENT' && <section aria-labelledby="learning-path-title" className="overflow-hidden rounded-[24px] border border-blue-100 bg-white p-5 shadow-sm sm:p-7">
+          {user.role === 'STUDENT' && <section aria-labelledby="learning-path-title" className="overflow-hidden rounded-[24px] border border-[#d2dcd6] bg-white p-5 shadow-sm sm:p-7">
             <div className="flex flex-wrap items-center gap-5">
               <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-blue-50 text-[#153b77]"><GraduationCap size={27} aria-hidden="true"/></div>
               <div className="min-w-0 flex-1">
                 <h2 id="learning-path-title" className="text-xl font-extrabold">{enrollments.length ? 'Continue your learning journey' : 'Start your Design Thinking journey'}</h2>
                 <p className="mt-1 text-sm leading-6 text-slate-600">Explore courses, learn through examples, and practise Design Thinking with your team.</p>
               </div>
-              <a href="#course-catalog" onClick={() => setCatalogView(enrollments.length ? 'enrolled' : 'all')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#153b77] px-5 py-3 text-sm font-bold text-white hover:bg-[#214d8a]">{enrollments.length ? 'View my courses' : 'Explore courses'} <ArrowRight size={16}/></a>
+              {!topic && enrollments.length === 1 && courses.some(item => item.id === enrollments[0].courseId) ? <button type="button" disabled={busy} onClick={() => void selectCourse(enrollments[0].courseId, undefined, undefined, true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#173445] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">Continue my course <ArrowRight size={16} aria-hidden="true"/></button> : <a href="#course-catalog" onClick={() => {setTopic(null);setCatalogView(enrollments.length ? 'enrolled' : 'all');}} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#173445] px-5 py-3 text-sm font-bold text-white hover:bg-[#244b60]">{enrollments.length ? 'View my courses' : 'Explore courses'} <ArrowRight size={16}/></a>}
             </div>
             <ol className="mt-5 grid gap-3 sm:grid-cols-3">
               <li className="rounded-xl bg-blue-50 p-3 text-sm"><strong className="block">01 · Discover</strong><span className="text-slate-600">Choose a course and enroll.</span></li>
