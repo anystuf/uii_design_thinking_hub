@@ -123,7 +123,7 @@ export function DemoPlayground() {
       <div className="mx-auto flex min-h-[76px] max-w-[1470px] flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8">
         <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-sm font-black"><ArrowLeft size={17}/><span className="rounded-xl bg-[#193c4a] px-3 py-2 font-black text-white">UII</span>Home</Link>
         <span className="rounded-full bg-[#ffecd5] px-4 py-2 text-[11px] font-black text-[#96472a]">PUBLIC DEMO · NOT SAVED TO LMS</span>
-        <div className="flex gap-2"><Link href="/learn" className="inline-flex min-h-11 items-center rounded-full border border-[#1e4351] px-4 text-xs font-extrabold">Open real courses <ArrowRight size={15} className="ml-2"/></Link></div>
+        <div className="flex gap-2"><Link href={"/learn?topic="+encodeURIComponent(course.id)} className="inline-flex min-h-11 items-center rounded-full border border-[#1e4351] px-4 text-xs font-extrabold">Find real courses on this topic <ArrowRight size={15} className="ml-2"/></Link></div>
       </div>
     </header>
 
