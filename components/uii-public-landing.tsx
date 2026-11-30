@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { DemoPhoto } from "@/components/demo-photo";
 import { NonLinearModes } from "@/components/non-linear-modes";
+import { HomeEntryAction } from "@/components/home-entry-action";
 import {
   DEMO_COURSES, DEMO_EVENTS, DEMO_EXERCISES, DEMO_PHOTOS, DEMO_PROJECTS,
   DEMO_QUOTES, DEMO_TOOLS,
@@ -46,7 +47,7 @@ export function UIIPublicLanding() {
           </nav>
           <div className="flex items-center gap-2">
             <Link href="/demo" className="hidden min-h-11 items-center rounded-full border border-[#1b3848] px-5 text-xs font-extrabold text-[#1b3848] transition hover:bg-white sm:inline-flex">Try demo exercises</Link>
-            <Link href="/learn" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#173445] px-4 text-xs font-extrabold text-white transition hover:bg-[#244b60] sm:px-5">Start learning <ArrowUpRight size={16} aria-hidden="true"/></Link>
+            <HomeEntryAction />
           </div>
         </div>
         <nav aria-label="Mobile quick navigation" className="flex gap-6 overflow-x-auto border-t border-[#e6e8e1] px-5 py-2.5 text-xs font-bold text-[#354d55] xl:hidden sm:px-9">
