@@ -97,7 +97,9 @@ export default function DesignStudioPage() {
   const [canvasSaving, setCanvasSaving] = useState(false);
   const saveLock = useRef(false);
   const accountScope = session?.user.id ?? '';
+  const activeAccount = useRef(accountScope);
   useEffect(() => {
+    activeAccount.current = accountScope;
     setActiveActivity(null); setAnswers({}); setDirty(false); setCanvasError('');
     setTeam(null); setActivities([]); setChallenge(null); setMyTeams([]); setUser(null);
   }, [accountScope]);
@@ -234,6 +236,7 @@ export default function DesignStudioPage() {
   function clean() { setError(''); setNotice(''); }
   function report(err: unknown) { setError(err instanceof Error ? err.message : 'Operation failed.'); }
   async function run(fn: () => Promise<void>) {
+    if (saveLock.current) return;
     clean(); setBusy(true);
     try { await fn(); } catch (err) { report(err); } finally { setBusy(false); }
   }
@@ -244,6 +247,7 @@ export default function DesignStudioPage() {
       request<Team[]>(token, '/challenges/' + challengeId + '/teams'),
       request<AssignedActivity[]>(token, '/challenges/' + challengeId + '/activities'),
     ]);
+    if (activeAccount.current !== accountScope) return;
     setChallenge(detail); setTeams(currentTeams); setAssigned(assignments);
     setTeam(null); setActivities([]); setActiveActivity(null); setDirty(false);
   }
@@ -253,6 +257,7 @@ export default function DesignStudioPage() {
       request<Team>(token, '/teams/' + projectId),
       request<ProjectActivity[]>(token, '/projects/' + projectId + '/activities'),
     ]);
+    if (activeAccount.current !== accountScope) return;
     setTeam(detail); setActivities(saved); setActiveActivity(null); setAnswers({}); setDirty(false);
   }
 
@@ -378,6 +383,7 @@ export default function DesignStudioPage() {
           content: {},
         }),
       });
+      if (activeAccount.current !== accountScope) return;
       setActivities((items) => [created, ...items]);
       setActiveActivity(created); setAnswers(created.content); setDirty(false);
       setNotice('Activity draft opened.');
@@ -448,12 +454,13 @@ export default function DesignStudioPage() {
       const saved = await request<ProjectActivity>(token, '/project-activities/' + activeActivity.id, {
         method: 'PATCH', body: JSON.stringify({ content: answers, status }),
       });
+      if (activeAccount.current !== accountScope) return;
       if (saved.id !== activeActivity.id || saved.status !== status || !saved.content || Object.keys(answers).some(key => saved.content[key] !== answers[key])) throw new Error('Save response could not be verified.');
       setActiveActivity(saved); setAnswers(saved.content);
       setActivities((items) => items.map((item) => item.id === saved.id ? saved : item));
       setDirty(false); setNotice(completed ? 'Activity completed. Evidence submission is separate.' : 'Draft saved on the server.');
     } catch {
-      setCanvasError('Could not confirm the save. Your edits are still in this page. You can retry saving this same activity.');
+      if (activeAccount.current === accountScope) setCanvasError('Could not confirm the save. Your edits are still in this page. You can retry saving this same activity.');
     } finally { saveLock.current = false; setCanvasSaving(false); }
   }
 
