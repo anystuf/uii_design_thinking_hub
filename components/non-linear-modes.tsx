@@ -25,7 +25,7 @@ function ModeCard({ mode, className = "", onSelect, compact = false, selected, s
 
   const classes =
         "group z-10 block w-full rounded-[27px] border border-[#213b3b]/10 text-left text-[#132a35] " +
-        (compact ? "min-h-28 p-4 " : "min-h-[172px] p-5 ") +
+        (compact ? "min-h-[132px] p-4 " : "min-h-[172px] p-5 ") +
         "shadow-[0_16px_38px_rgba(16,47,57,.09)] transition duration-300 " +
         "hover:-translate-y-1.5 hover:shadow-[0_24px_45px_rgba(16,47,57,.16)] " +
         "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#173445] " +
@@ -35,14 +35,14 @@ function ModeCard({ mode, className = "", onSelect, compact = false, selected, s
         <span className="text-xs font-black tracking-[.035em]">MODE / {mode.number}</span>
         <ArrowUpRight size={19} aria-hidden="true" className="shrink-0 text-[#294751]/70 transition group-hover:translate-x-1 group-hover:-translate-y-1" />
       </div>
-      <div className="mt-4 flex items-center gap-3.5">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full border-2 border-[#1b3640]/20 bg-white/55">
-          <Icon size={26} aria-hidden="true" />
+      <div className={compact ? "mt-3 flex items-center gap-3" : "mt-4 flex items-center gap-3.5"}>
+        <span className={compact ? "grid size-11 shrink-0 place-items-center rounded-full border-2 border-[#1b3640]/20 bg-white/60" : "grid size-14 shrink-0 place-items-center rounded-full border-2 border-[#1b3640]/20 bg-white/55"}>
+          <Icon size={compact ? 22 : 26} aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <span className="block text-[22px] font-black leading-tight tracking-[-.035em]">{mode.name}</span>
+          <span className={compact ? "block text-[19px] font-black leading-tight tracking-[-.035em]" : "block text-[22px] font-black leading-tight tracking-[-.035em]"}>{mode.name}</span>
           <p className="mt-1 text-[12px] font-bold leading-5">{mode.vi}</p>
-          <p className="mt-2 text-[12px] italic leading-5 text-[#34464e]">{mode.phrase}</p>
+          {!compact && <p className="mt-2 text-[12px] italic leading-5 text-[#34464e]">{mode.phrase}</p>}
         </div>
       </div>
       {summary !== undefined && <p className="mt-3 border-t border-[#213b3b]/20 pt-2 text-xs font-bold leading-5">{summary}</p>}
@@ -128,7 +128,7 @@ function IterationSymbol({ cx, cy, compact = false }: { cx: number; cy: number; 
 function InfinityRibbon({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
-      <svg aria-hidden="true" data-testid="uii-infinity-compact-journey" className="mx-auto h-auto w-full max-w-[500px]" viewBox="130 55 1130 410" fill="none">
+      <svg aria-hidden="true" data-testid="uii-infinity-compact-journey" className="mx-auto h-auto w-full max-w-[300px]" viewBox="130 55 1130 410" fill="none">
         <defs>
           <linearGradient id="uii-infinity-compact" x1="118" y1="80" x2="1260" y2="465" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#ffce9f" />
@@ -209,15 +209,15 @@ export function NonLinearModes({ compact = false, onSelect, selectedMode, summar
       </div>}
 
       <div className={compact ? "" : "xl:hidden"}>
-        <div className="mx-auto max-w-[520px] text-center">
+        <div className={compact ? "mx-auto mb-2 max-w-[320px] text-center" : "mx-auto max-w-[520px] text-center"}>
           <span className="inline-flex rounded-full bg-[#dcefd7] px-4 py-2 text-xs font-black text-[#245a43]">
             NON-LINEAR PROCESS
           </span>
-          <p className="mt-2 text-xs italic text-[#4c6269]">You can start at any stage.</p>
+          <p className="mt-1 text-xs text-[#405d64]">Start with any mode. Return whenever you like.</p>
           <InfinityRibbon compact />
         </div>
-        <div className={"-mt-1 grid gap-4 sm:grid-cols-2 " + (compact ? "lg:grid-cols-3" : "")}>
-          {modes.map((mode) => <ModeCard key={mode.number} mode={mode} onSelect={onSelect} compact={compact} selected={selectedMode === undefined ? undefined : selectedMode === mode.query} summary={summaries?.[mode.query]} disabled={disabled} />)}
+        <div data-testid="learning-mode-cards" className={compact ? "flex flex-wrap justify-center gap-3 sm:gap-4" : "-mt-1 grid gap-4 sm:grid-cols-2"}>
+          {modes.map((mode) => <ModeCard key={mode.number} mode={mode} className={compact ? "min-w-0 shrink-0 sm:basis-[calc(50%-0.5rem)] lg:basis-[calc(33.333%-0.75rem)] 2xl:basis-[calc(20%-0.8rem)]" : ""} onSelect={onSelect} compact={compact} selected={selectedMode === undefined ? undefined : selectedMode === mode.query} summary={summaries?.[mode.query]} disabled={disabled} />)}
         </div>
       </div>
     </div>

@@ -121,7 +121,7 @@ export function WorkspaceChatbot() {
 
   return <>
     <button type="button"
-      aria-label={open?"Close UII learning assistant":"Open UII learning assistant"}
+      aria-label={open?"Close UII learning assistant":"Ask UII — open learning assistant"}
       aria-controls="uii-guide-chat" aria-expanded={open}
       onClick={()=>setOpen(value=>!value)}
       className="fixed bottom-4 right-4 z-[10020] inline-flex min-h-12 items-center gap-2 rounded-full bg-[#173c57] px-4 py-3 text-sm font-bold text-white shadow-[0_10px_32px_rgba(15,47,65,0.25)] transition hover:bg-[#0d2b43] focus-visible:outline-4 focus-visible:outline-orange-500">
