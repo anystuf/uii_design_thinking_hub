@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 const studentSteps = [
-  { title: "Open your classroom", body: "Choose Classroom and check whether the next task is obvious. If you have not received an approved test account, use Try the demo instead. Never enter real classroom records.", href: "/classroom", label: "Open Classroom" },
+  { title: "Open your classroom", body: "Use Sign in with a test account above. After verification, UII opens Classroom and shows the next step. If you have not received an approved test account, use Try the demo instead. Never enter real classroom records.", href: "/classroom", label: "Open Classroom" },
   { title: "Select your assigned team and Activity 2", body: "Use only a synthetic team approved by your lecturer. Do not create teams containing real student data.", href: "/classroom/first-findings", label: "Open Activity 2" },
   { title: "Investigate TWO real-world problems", body: "For each problem: describe the issue, evidence that it is real, who is affected, how people currently respond, what resources they use, and why the project is valuable. Note your team's constraints: people, time, and equipment.", href: null, label: null },
   { title: "Save evidence and verify it", body: "Select Save Activity 2 Evidence and wait for server confirmation. Reload to check that your work persists. Saving evidence does NOT mean your assignment was submitted.", href: null, label: null },
@@ -50,7 +50,7 @@ export default function ClassroomPilotPage() {
         <p className="mt-4 max-w-3xl text-sm leading-7 text-[#e0efec]">Test whether students can find their task, practise, save evidence, submit, receive feedback, and revise. This is a limited pilot—not the official submission platform for the whole class.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link href="/demo" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#f9d29f] px-5 py-3 text-sm font-black text-[#173445] hover:bg-white">Try the demo without an account <ArrowRight size={17}/></Link>
-          <Link href="/learn" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/40 px-5 py-3 text-sm font-bold text-white hover:bg-white/10">Sign in with a test account <ArrowRight size={17}/></Link>
+          <Link href="/learn?entry=pilot" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/40 px-5 py-3 text-sm font-bold text-white hover:bg-white/10">Sign in with a test account <ArrowRight size={17}/></Link>
         </div>
       </section>
 
