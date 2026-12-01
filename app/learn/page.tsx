@@ -462,7 +462,7 @@ export default function LearningFoundationPage() {
             <p className="mt-2 text-sm leading-6 text-[#46616b]">Choose any mode to open a matching lesson in your selected course, or browse related published course topics. You can always return to your assigned work.</p>
             <details className="mt-3" open={!course ? true : undefined}>
               <summary className="min-h-11 cursor-pointer font-bold text-[#173445] focus-visible:outline-2 focus-visible:outline-offset-2">Explore the five learning modes</summary>
-              <NonLinearModes compact onSelect={chooseJourneyMode}/>
+              <NonLinearModes onSelect={chooseJourneyMode} selectedMode={topic && topic !== 'foundations' ? topic : undefined}/>
             </details>
           </section>}
 
