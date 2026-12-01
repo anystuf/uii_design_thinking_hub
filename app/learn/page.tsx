@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { LearningAuthForm } from '@/components/learning-auth-form';
+import { classroomEntry, classroomDestination, type ClassroomEntry } from '@/lib/classroom-entry';
 import { WorkspaceLoading } from '@/components/workspace-loading';
 import { WorkspaceNav } from '@/components/workspace-nav';
 import { LessonPractice } from '@/components/lesson-practice';
@@ -92,7 +93,8 @@ export default function LearningFoundationPage() {
   }, [course]);
   const [courseSearch, setCourseSearch] = useState('');
   const [topic, setTopic] = useState<Topic | null>(null);
-  useEffect(() => { setTopic(validTopic(new URLSearchParams(window.location.search).get('topic'))); }, []);
+  const [entry, setEntry] = useState<ClassroomEntry | null>(null);
+  useEffect(() => { setTopic(validTopic(new URLSearchParams(window.location.search).get('topic'))); setEntry(classroomEntry(window.location.search)); }, []);
   const [catalogView, setCatalogView] = useState<'all' | 'enrolled'>('all');
   const [levelFilter, setLevelFilter] = useState('all');
   const [learningView, setLearningView] = useState<'overview' | 'player'>('overview');
@@ -196,6 +198,8 @@ export default function LearningFoundationPage() {
       try {
         const me = await workspaceProfile<AppUser>(token, reload > 0);
         if (!active) return;
+        const intended = classroomEntry(window.location.search);
+        if (intended) { window.location.replace(classroomDestination(intended)); return; }
         setUser(me);
         const [list, currentEnrollments] = await Promise.all([
           api<Course[]>('/courses', token),
@@ -421,8 +425,8 @@ export default function LearningFoundationPage() {
         {error && <div role="alert" className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"><AlertCircle size={18} className="shrink-0"/><span>{error}</span></div>}
         {message && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div>}
         {!authReady && <WorkspaceLoading label="Checking sign-in session…"/>}
-        {authReady && !session && <>{topic && <section className="rounded-2xl border border-[#b9dacf] bg-[#eaf5ed] p-4 text-[#173445]"><h2 className="font-bold">Continue exploring {TOPICS[topic].label}</h2><p className="mt-1 text-sm">Sign in to find real courses on this topic. Demo activity is not transferred as academic progress.</p><Link href={'/demo?course='+encodeURIComponent(topic)} className="mt-2 inline-flex min-h-11 items-center font-bold underline">Return to demo</Link></section>}<LearningAuthForm /></>}
-        {session && !user && busy && <WorkspaceLoading label="Verifying your account…"/>}
+        {authReady && !session && <>{entry && <section aria-label="Classroom sign-in" className="mx-auto max-w-md rounded-2xl border border-[#b9dacf] bg-[#eaf5ed] p-4 text-[#173445]"><h2 className="font-bold">{entry === 'pilot' ? 'Continue to the classroom pilot' : 'Continue to your classroom'}</h2><p className="mt-1 text-sm leading-6">Sign in using the account approved by your lecturer. We will open Classroom after your account is verified. Choosing this entry does not enroll you or grant teaching permissions.</p><Link href="/pilot" className="mt-2 inline-flex min-h-11 items-center font-bold underline">Read the pilot guide</Link></section>}{topic && <section className="rounded-2xl border border-[#b9dacf] bg-[#eaf5ed] p-4 text-[#173445]"><h2 className="font-bold">Continue exploring {TOPICS[topic].label}</h2><p className="mt-1 text-sm">Sign in to find real courses on this topic. Demo activity is not transferred as academic progress.</p><Link href={'/demo?course='+encodeURIComponent(topic)} className="mt-2 inline-flex min-h-11 items-center font-bold underline">Return to demo</Link></section>}<LearningAuthForm /></>}
+        {session && !user && (busy || (!!entry && !error)) && <WorkspaceLoading label={entry ? 'Verifying your account and opening Classroom…' : 'Verifying your account…'}/> }
         {session && !user && error && !busy && <button type="button" onClick={() => setReload(n => n + 1)} className="min-h-11 rounded-xl border bg-white px-4 font-semibold">Retry</button>}
         {session && user && <>
           <section className="relative flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-[30px] border border-[#b1e0e8] bg-[#bdebf6] p-6 sm:p-9">
