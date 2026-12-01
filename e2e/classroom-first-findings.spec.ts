@@ -18,9 +18,9 @@ test('Activity 2 preserves all source prompts and stays within backend text limi
   expect(payload.mode).toBe('DEFINE');
   expect(payload.type).toBe('DOCUMENT');
   expect(payload.title).toBe(FIRST_FINDINGS_TITLE);
-  expect(payload.description).toContain('VẤN ĐỀ 1');
-  expect(payload.reflection).toContain('VẤN ĐỀ 2');
-  expect(payload.description).toContain('Làm sao biết vấn đề có thật? Nguồn nào?');
+  expect(payload.description).toContain('PROBLEM 1');
+  expect(payload.reflection).toContain('PROBLEM 2');
+  expect(payload.description).toContain('How do you know this problem is real? What is your source?');
   expect(payload.description.length).toBeLessThanOrEqual(3000);
   expect(payload.reflection.length).toBeLessThanOrEqual(3000);
 });
@@ -40,8 +40,8 @@ test('teacher board never turns missing API state into completed', () => {
 test('Activity 2 never exposes student form without authenticated student role', async ({ page }) => {
   await page.goto('/classroom/first-findings');
   await expect(page.getByRole('heading', { name: 'Activity 2 · First Findings' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Đăng nhập để tiếp tục' })).toHaveAttribute('href', '/learn');
-  await expect(page.getByRole('button', { name: 'Lưu minh chứng Activity 2' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Sign in to continue' })).toHaveAttribute('href', '/learn');
+  await expect(page.getByRole('button', { name: 'Save Activity 2 Evidence' })).toHaveCount(0);
 });
 
 function fakeSession() {
@@ -69,8 +69,8 @@ test('student answers two problems, saves real API-shaped evidence and receives 
         const body = route.request().postDataJSON();
         expect(body.title).toBe(FIRST_FINDINGS_TITLE);
         expect(body.mode).toBe('DEFINE');
-        expect(body.description).toContain('VẤN ĐỀ 1');
-        expect(body.reflection).toContain('VẤN ĐỀ 2');
+        expect(body.description).toContain('PROBLEM 1');
+        expect(body.reflection).toContain('PROBLEM 2');
         stored = true;
         data = { evidence: { id: 'evidence-1' }, version: { id: 'v-1', version: 1 } };
       } else {
@@ -81,18 +81,18 @@ test('student answers two problems, saves real API-shaped evidence and receives 
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/classroom/first-findings');
-  const problemGroups = page.getByRole('group', { name: /^Vấn đề [12]$/ });
+  const problemGroups = page.getByRole('group', { name: /^Problem [12]$/ });
   await expect(problemGroups).toHaveCount(2);
   for (let i = 0; i < 2; i++) {
     const fields = problemGroups.nth(i).locator('textarea');
     await expect(fields).toHaveCount(6);
-    for (let k = 0; k < 6; k++) await fields.nth(k).fill('Giả lập dữ kiện không có thông tin cá nhân ' + (i + 1) + ' ' + (k + 1));
+    for (let k = 0; k < 6; k++) await fields.nth(k).fill('Synthetic evidence without personal information ' + (i + 1) + ' ' + (k + 1));
   }
-  await page.getByLabel(/Nhóm có những nguồn lực/).fill('Giả lập: 2 ngày, 3 thành viên, ngân sách nhỏ');
-  await page.getByRole('button', { name: 'Lưu minh chứng Activity 2' }).click();
-  await expect(page.getByRole('heading', { name: 'Đã lưu Activity 2 trong dự án' })).toBeVisible();
+  await page.getByLabel(/What resources and constraints does your team have/).fill('Synthetic: 2 days, 3 members, small budget');
+  await page.getByRole('button', { name: 'Save Activity 2 Evidence' }).click();
+  await expect(page.getByRole('heading', { name: 'Activity 2 evidence saved' })).toBeVisible();
   expect(writes).toBe(1);
-  await expect(page.getByRole('link', { name: /Đến bước Minh chứng và nộp bài/ }))
+  await expect(page.getByRole('link', { name: /Continue to Evidence & Submission/ }))
     .toHaveAttribute('href', '/evidence?projectId=team-1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -120,13 +120,81 @@ test('lecturer can inspect two groups without seeing a false submission', async 
     await route.fulfill({ json: data });
   });
   await page.goto('/classroom');
-  await expect(page.getByRole('heading', { name: 'Tiến độ các nhóm dự án' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Project team progress' })).toBeVisible();
   const a = page.getByRole('row').filter({ hasText: 'Group A' });
   const b = page.getByRole('row').filter({ hasText: 'Group B' });
-  await expect(a).toContainText('Đã lưu');
-  await expect(a).toContainText('Cần cải tiến');
-  await expect(b).toContainText('Chưa lưu');
-  await expect(b).toContainText('Chưa lưu minh chứng');
-  await expect(a.getByRole('link', { name: /Xem minh chứng/ }))
+  await expect(a).toContainText('Saved');
+  await expect(a).toContainText('Revision requested');
+  await expect(b).toContainText('Not saved');
+  await expect(b).toContainText('Not started');
+  await expect(a.getByRole('link', { name: /View evidence/ }))
     .toHaveAttribute('href', '/evidence?projectId=team-1');
+});
+
+
+test('HCI: uncertain save keeps answers visible and verifies before allowing a retry', async ({ page }) => {
+  test.skip(!!process.env.E2E_BASE_URL, 'Local API fixture only; no live writes');
+  await page.addInitScript(session =>
+    localStorage.setItem('sb-example-auth-token', JSON.stringify(session)), fakeSession());
+  let writes = 0;
+  let stored = false;
+  await page.route('http://localhost:4000/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/me') return route.fulfill({ json: { id: 'fixture', role: 'STUDENT' } });
+    if (path === '/teams/my') return route.fulfill({ json: [{ id: 'team-1', title: 'Pilot Team 1' }] });
+    if (path === '/projects/team-1/versioned-evidence') {
+      if (route.request().method() === 'POST') {
+        writes++;
+        stored = true;
+        // A committed write whose response is lost must not be retried blindly.
+        return route.fulfill({ status: 503, json: { message: 'Temporary failure' } });
+      }
+      return route.fulfill({ json: stored ? [{ id: 'evidence-1', title: FIRST_FINDINGS_TITLE, versions: [{ id: 'v-1', version: 1 }] }] : [] });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/classroom/first-findings');
+  const fields = page.getByRole('group', { name: /^Problem [12]$/ }).locator('textarea');
+  await expect(fields).toHaveCount(12);
+  await expect(fields.first()).toBeEnabled();
+  for (let i = 0; i < 12; i++) await fields.nth(i).fill('Synthetic observation ' + i);
+  await page.getByLabel(/What resources and constraints does your team have/).fill('A week and three team members');
+  await expect(page.getByText('13 of 13 answers filled')).toBeVisible();
+  const save = page.getByRole('button', { name: 'Save Activity 2 Evidence' });
+  await save.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Could not confirm the save' })).toBeVisible();
+  await expect(fields.first()).toHaveValue('Synthetic observation 0');
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Recheck saved evidence' }).click();
+  await expect(page.getByRole('heading', { name: 'Activity 2 evidence saved' })).toBeVisible();
+  expect(writes).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('HCI: even partially answered work is protected when changing teams', async ({ page }) => {
+  test.skip(!!process.env.E2E_BASE_URL, 'Local API fixture only');
+  await page.addInitScript(session =>
+    localStorage.setItem('sb-example-auth-token', JSON.stringify(session)), fakeSession());
+  await page.route('http://localhost:4000/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/me') return route.fulfill({ json: { id: 'fixture', role: 'STUDENT' } });
+    if (path === '/teams/my') return route.fulfill({ json: [{ id: 'team-1', title: 'Pilot Team 1' }, { id: 'team-2', title: 'Pilot Team 2' }] });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/classroom/first-findings');
+  const first = page.getByRole('group', { name: 'Problem 1', exact: true }).locator('textarea').first();
+  await expect(first).toBeEnabled();
+  await first.fill('A partly completed observation');
+  await expect(page.getByText('1 of 13 answers filled')).toBeVisible();
+  const team = page.getByRole('combobox', { name: 'Your team', exact: true });
+  await expect(team).toBeEnabled();
+  page.once('dialog', async dialog => { expect(dialog.message()).toContain('discards unsaved answers'); await dialog.dismiss(); });
+  await team.selectOption('team-2');
+  await expect(team).toHaveValue('team-1');
+  await expect(first).toHaveValue('A partly completed observation');
+  page.once('dialog', async dialog => { await dialog.accept(); });
+  await team.selectOption('team-2');
+  await expect(team).toHaveValue('team-2');
+  await expect(first).toHaveValue('');
 });
