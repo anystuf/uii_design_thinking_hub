@@ -8,6 +8,11 @@ export function classroomDestination(entry: ClassroomEntry): string {
   return entry === 'pilot' ? '/classroom?pilot=first-findings' : '/classroom';
 }
 export function learningReturnPath(pathname: string, search: string): string {
-  const entry = pathname === '/learn' ? classroomEntry(search) : null;
-  return entry ? '/learn?entry=' + entry : pathname;
+  if (pathname !== '/learn') return pathname;
+  const entry = classroomEntry(search);
+  if (entry) return '/learn?entry=' + entry;
+  // Preserve only known public learning topics across OAuth and email confirmation.
+  const topic = new URLSearchParams(search).get('topic');
+  const allowedTopics = ['foundations', 'empathy', 'framing', 'ideation', 'prototyping', 'iteration'];
+  return topic && allowedTopics.includes(topic) ? '/learn?topic=' + topic : pathname;
 }
