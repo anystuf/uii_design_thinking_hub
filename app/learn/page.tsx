@@ -12,7 +12,7 @@ import { DemoPhoto } from '@/components/demo-photo';
 import { NonLinearModes, type JourneyMode } from '@/components/non-linear-modes';
 import { DEMO_COURSES } from '@/lib/demo-content';
 import { DESIGN_THINKING_KIT, findKitLesson, type ThinkingMode } from '@/lib/design-thinking-learning-kit';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronRight, GraduationCap,
@@ -141,8 +141,51 @@ export default function LearningFoundationPage() {
     }
   }, []);
 
+  const token = session?.access_token ?? '';
+  const courseRequest = useRef(0);
+  const accountScope = session?.user.id ?? '';
   useEffect(() => {
-    if (!session) {
+    courseRequest.current++;
+    setUser(null); setCourses([]); setEnrollments([]); setCourse(null); setLessons([]); setProgress(null); setActiveLessonId(null); setLearningView('overview');
+  }, [accountScope]);
+
+  const loadCourse = useCallback(async (id: string, currentUser: AppUser | null, currentEnrollments: Enrollment[], moveFocus = false, signal?: AbortSignal) => {
+    const requestId = ++courseRequest.current;
+    const valid = () => !signal?.aborted && requestId === courseRequest.current;
+    setError(''); setMessage(''); setBusy(true);
+    setEditingLessonId(null);
+    setLessonTitle(''); setLessonContent(''); setLessonVideoUrl(''); setLessonType('ARTICLE');
+    const joined = currentEnrollments.some(item => item.courseId === id);
+    const path = '/courses/' + encodeURIComponent(id);
+    try {
+      const [selected, list, nextProgress] = await Promise.all([
+        api<Course>(path, token, { signal }),
+        currentUser && (currentUser.role !== 'STUDENT' || joined) ? api<Lesson[]>(path + '/lessons', token, { signal }) : Promise.resolve([]),
+        currentUser?.role === 'STUDENT' && joined ? api<Progress>(path + '/my-progress', token, { signal }) : Promise.resolve(null),
+      ]);
+      if (!valid()) return;
+      if (moveFocus) focusCourse.current = id;
+      setCourse(selected);
+      const availableLessons = list.length ? list : (selected.lessons ?? []).filter(item => item.isPreview);
+      setLessons(availableLessons);
+      setProgress(nextProgress);
+      const requestedLesson = !moveFocus ? new URLSearchParams(window.location.search).get('lesson') : null;
+      if (requestedLesson && availableLessons.some(item => item.id === requestedLesson)) {
+        setActiveLessonId(requestedLesson); setLearningView('player');
+      } else {
+        setActiveLessonId(null); setLearningView('overview');
+      }
+    } catch (err) { if (valid()) setError(err instanceof Error ? err.message : 'Request failed.'); } finally { if (valid()) setBusy(false); }
+  }, [token]);
+
+
+  function selectCourse(id: string, userOverride?: AppUser, enrollmentOverride?: Enrollment[], moveFocus = false) {
+    return loadCourse(id, userOverride ?? user, enrollmentOverride ?? enrollments, moveFocus);
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    if (!token) {
       setUser(null); setCourses([]); setEnrollments([]); setCourse(null);
       setLessons([]); setProgress(null);
       return;
@@ -151,7 +194,6 @@ export default function LearningFoundationPage() {
     async function load() {
       setBusy(true);
       try {
-        const token = session!.access_token;
         const me = await workspaceProfile<AppUser>(token, reload > 0);
         if (!active) return;
         setUser(me);
@@ -165,9 +207,8 @@ export default function LearningFoundationPage() {
         if (!active) return;
         const requestedCourse = new URLSearchParams(window.location.search).get('course');
         if (requestedCourse && list.some(item => item.id === requestedCourse)) {
-          await selectCourse(requestedCourse, me, currentEnrollments);
+          await loadCourse(requestedCourse, me, currentEnrollments, false, controller.signal);
         }
-        setError('');
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : 'Unable to load data.');
       } finally {
@@ -175,8 +216,8 @@ export default function LearningFoundationPage() {
       }
     }
     void load();
-    return () => { active = false; };
-  }, [session?.access_token, reload]);
+    return () => { active = false; controller.abort(); courseRequest.current++; };
+  }, [token, reload, loadCourse]);
 
   function chooseJourneyMode(mode: JourneyMode) {
     const target = course && lessons.find(lesson => findKitLesson(lesson.title)?.mode === MODE_BY_TOPIC[mode] && (isEnrolled || canEditCourse || lesson.isPreview));
@@ -188,7 +229,6 @@ export default function LearningFoundationPage() {
 
   function clearNotice() { setError(''); setMessage(''); }
   function fail(err: unknown) { setError(err instanceof Error ? err.message : 'Request failed.'); }
-  const token = session?.access_token ?? '';
   const canTeach = user?.role === 'LECTURER' || user?.role === 'ADMIN';
   const isEnrolled = course ? enrollments.some((item) => item.courseId === course.id) : false;
   const canEditCourse = !!course && canTeach && (user?.role === 'ADMIN' || course.createdById === user?.id);
@@ -241,32 +281,6 @@ export default function LearningFoundationPage() {
     } catch (err) { fail(err); } finally { setBusy(false); }
   }
 
-  async function selectCourse(id: string, userOverride?: AppUser, enrollmentOverride?: Enrollment[], moveFocus = false) {
-    clearNotice(); setBusy(true);
-    setEditingLessonId(null);
-    setLessonTitle(''); setLessonContent(''); setLessonVideoUrl(''); setLessonType('ARTICLE');
-    const currentUser = userOverride ?? user;
-    const joined = (enrollmentOverride ?? enrollments).some(item => item.courseId === id);
-    const path = '/courses/' + encodeURIComponent(id);
-    try {
-      const [selected, list, nextProgress] = await Promise.all([
-        api<Course>(path, token),
-        currentUser && (currentUser.role !== 'STUDENT' || joined) ? api<Lesson[]>(path + '/lessons', token) : Promise.resolve([]),
-        currentUser?.role === 'STUDENT' && joined ? api<Progress>(path + '/my-progress', token) : Promise.resolve(null),
-      ]);
-      if (moveFocus) focusCourse.current = id;
-      setCourse(selected);
-      const availableLessons = list.length ? list : (selected.lessons ?? []).filter(item => item.isPreview);
-      setLessons(availableLessons);
-      setProgress(nextProgress);
-      const requestedLesson = !moveFocus ? new URLSearchParams(window.location.search).get('lesson') : null;
-      if (requestedLesson && availableLessons.some(item => item.id === requestedLesson)) {
-        setActiveLessonId(requestedLesson); setLearningView('player');
-      } else {
-        setActiveLessonId(null); setLearningView('overview');
-      }
-    } catch (err) { fail(err); } finally { setBusy(false); }
-  }
 
   async function enroll() {
     if (!course) return; clearNotice(); setBusy(true);
