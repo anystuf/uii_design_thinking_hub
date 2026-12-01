@@ -128,9 +128,9 @@ function IterationSymbol({ cx, cy, compact = false }: { cx: number; cy: number; 
 function InfinityRibbon({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
-      <svg aria-hidden="true" className="mx-auto h-auto w-full max-w-[500px]" viewBox="0 0 600 210" fill="none">
+      <svg aria-hidden="true" data-testid="uii-infinity-compact-journey" className="mx-auto h-auto w-full max-w-[500px]" viewBox="130 55 1130 410" fill="none">
         <defs>
-          <linearGradient id="uii-infinity-compact" x1="40" y1="35" x2="560" y2="180" gradientUnits="userSpaceOnUse">
+          <linearGradient id="uii-infinity-compact" x1="118" y1="80" x2="1260" y2="465" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#ffce9f" />
             <stop offset=".25" stopColor="#f6abc8" />
             <stop offset=".49" stopColor="#b9b4f7" />
@@ -139,10 +139,14 @@ function InfinityRibbon({ compact = false }: { compact?: boolean }) {
           </linearGradient>
         </defs>
         <path
-          d="M68 105 C68 18 165 18 255 105 S435 192 528 105 C528 18 435 18 345 105 S165 192 68 105"
-          stroke="url(#uii-infinity-compact)" strokeWidth="29" strokeLinecap="round" strokeLinejoin="round"
+          data-testid="uii-infinity-compact-path" d={ribbonPath}
+          stroke="url(#uii-infinity-compact)" strokeWidth="69" strokeLinecap="round" strokeLinejoin="round"
         />
-        <IterationSymbol cx={300} cy={105} compact />
+        <RibbonDirection segment={0} t={0.22} />
+        <RibbonDirection segment={5} t={0.19} />
+        <RibbonDirection segment={2} t={0.26} />
+        <RibbonDirection segment={3} t={0.75} />
+        <IterationSymbol cx={695} cy={259} />
       </svg>
     );
   }
@@ -190,7 +194,7 @@ export function NonLinearModes({ compact = false, onSelect, selectedMode, summar
 
   return (
     <div aria-label="Five non-linear Design Thinking stages">
-      {!compact && <div className="relative hidden h-[641px] w-full xl:block">
+      {!compact && <div className="relative mx-auto hidden h-[641px] w-full max-w-[1390px] xl:block">
         <InfinityRibbon />
         <div className="pointer-events-none absolute left-1/2 top-6 z-20 -translate-x-1/2 text-center">
           <span className="inline-flex whitespace-nowrap rounded-full bg-[#dcefd7] px-5 py-2.5 text-[13px] font-black text-[#245a43] shadow-sm">
