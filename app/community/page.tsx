@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {useCallback,useEffect,useState,type FormEvent} from "react";
+import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
 import {ArrowRight,Check,Heart,MessageCircle,Plus,RefreshCcw,ShieldCheck,Users} from "lucide-react";
 import {WorkspaceNav} from "@/components/workspace-nav";
@@ -45,6 +45,8 @@ export default function CommunityPage(){
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [showPublish,setShowPublish]=useState(false);
+ const [consent,setConsent]=useState(false);
+ const activeToken=useRef("");
  const token=session?.access_token||"";
  // The seeded showcase record is not a genuine submission by a live student.
  // Do not mix it into the "real" community activity count or feed.
@@ -73,11 +75,12 @@ export default function CommunityPage(){
      authenticatedApi<Project[]>("/projects",token),
      workspaceProfile<Viewer>(token)
    ]);
+   if(activeToken.current!==token)return;
    setViewer(me);setFeed(list);setProjects(mine);setFeedLoaded(true);
  },[token]);
  useEffect(()=>{
    let active=true;
-   setActivePost("");setFeedLoaded(false);setFeed([]);setProjects([]);setViewer(null);setCourseFilter("");setOnlyMine(false);setShowPublish(false);setCaption("");setProjectId("");
+   activeToken.current=token;setConsent(false);setActivePost("");setFeedLoaded(false);setFeed([]);setProjects([]);setViewer(null);setCourseFilter("");setOnlyMine(false);setShowPublish(false);setCaption("");setProjectId("");
    if(!token){setLoading(false);return;}
    setLoading(true);setError("");
    void Promise.all([
@@ -100,12 +103,12 @@ export default function CommunityPage(){
    finally{setBusy(false);}
  }
  async function publish(e:FormEvent<HTMLFormElement>){
-   e.preventDefault();if(!token||!projectId||busy)return;
+   e.preventDefault();if(!token||!projectId||busy||!consent||!shareable.some(p=>p.id===projectId))return;
    setBusy(true);setError("");setNotice("");
    try{
      await authenticatedApi("/community/posts",token,{method:"POST",body:JSON.stringify({projectId,caption:caption.trim(),visibility:"COMMUNITY"})});
      await reload();
-     setCaption("");setShowPublish(false);setNotice("Project shared to Community.");
+     setCaption("");setConsent(false);setShowPublish(false);setNotice("Project shared to Community.");
    }catch(e){setError(e instanceof Error?e.message:"Could not publish. The project needs approval and you must be its owner.");}
    finally{setBusy(false);}
  }
@@ -138,13 +141,14 @@ export default function CommunityPage(){
        <h2 className="text-lg font-black text-[#173445]">Share your team’s project in Community</h2>
        <p className="text-xs leading-6 text-[#647779]">Only the project owner may choose to share a lecturer-approved project. Administrators cannot publish on an owner’s behalf. Posts are visible to signed-in members. Never publish identifying details about interviewees.</p>
        <label htmlFor="share-project" className="block text-sm font-bold">Approved project</label>
-       <select id="share-project" required value={projectId} onChange={e=>setProjectId(e.target.value)} className="min-h-11 w-full rounded-xl border bg-white px-3">
+       <select id="share-project" required value={projectId} onChange={e=>{setProjectId(e.target.value);setConsent(false);}} className="min-h-11 w-full rounded-xl border bg-white px-3">
          <option value="">Select project</option>{shareable.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
        </select>
        <label htmlFor="share-caption" className="block text-sm font-bold">Project overview and feedback request</label>
        <textarea id="share-caption" required maxLength={2000} rows={4} value={caption} onChange={e=>setCaption(e.target.value)}
          placeholder="Which assumption is your team testing? Invite constructive questions…" className="w-full resize-y rounded-xl border p-3 text-base"/>
-       <button disabled={busy||!projectId||!caption.trim()} className={btn}>Publish to Community <ArrowRight size={16}/></button>
+       <label className="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)} className="mt-1"/>I confirm my team agrees to share this presentation with signed-in Community members and it contains no private interview data.</label>
+       <button disabled={busy||!projectId||!caption.trim()||!consent} className={btn}>Publish to Community <ArrowRight size={16}/></button>
      </form>}
      {error&&<p role="alert" className="rounded-xl border border-[#eab9b0] bg-[#fff2ec] p-4 text-sm text-[#933d31]">{error}</p>}
      {notice&&<p role="status" className="rounded-xl border border-[#cce8d4] bg-[#e9f6ed] p-4 text-sm text-[#215944]"><Check size={17} className="mr-2 inline"/>{notice}</p>}
@@ -156,7 +160,7 @@ export default function CommunityPage(){
        </div>
        {loading&&<WorkspaceLoading label="Loading community projects…"/>}
        {!loading&&feedLoaded&&genuinePosts.length===0&&<p className="rounded-2xl border border-[#dce9dd] bg-white p-5 text-sm leading-7 text-[#567077]">No approved projects have been shared yet. The two examples below are fictional.</p>}
-       {feedLoaded&&<div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-[#dce6de] bg-white p-3"><label className="min-w-0 flex-1 text-sm font-bold">Filter by course<select value={courseFilter} onChange={e=>{setCourseFilter(e.target.value);}} className="mt-1 min-h-11 w-full rounded-lg border px-2"><option value="">All shared courses</option>{courseOptions.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label><label className="flex min-h-11 items-center gap-2 text-sm font-bold"><input type="checkbox" checked={onlyMine} onChange={e=>setOnlyMine(e.target.checked)}/> My accessible projects</label><p role="status" className="w-full text-xs text-[#46616b]">{shownPosts.length} matching presentations · Visible to signed-in Community members, not restricted to this course.</p></div>}
+       {feedLoaded&&<div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-[#dce6de] bg-white p-3"><label className="min-w-0 flex-1 text-sm font-bold">Filter by course<select value={courseFilter} onChange={e=>{if(activePost&&!window.confirm("Change filter and discard any unposted feedback?"))return;setActivePost("");setCourseFilter(e.target.value);}} className="mt-1 min-h-11 w-full rounded-lg border px-2"><option value="">All shared courses</option>{courseOptions.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label><label className="flex min-h-11 items-center gap-2 text-sm font-bold"><input type="checkbox" checked={onlyMine} onChange={e=>{if(activePost&&!window.confirm("Change filter and discard any unposted feedback?"))return;setActivePost("");setOnlyMine(e.target.checked);}}/> My accessible projects</label><p role="status" className="w-full text-xs text-[#46616b]">{shownPosts.length} matching presentations · Visible to signed-in Community members, not restricted to this course.</p></div>}
        <div className="grid gap-4 lg:grid-cols-2">{shownPosts.map((post,index)=>(
          <article key={post.id} className="overflow-hidden rounded-[24px] border border-[#dce5dd] bg-white shadow-sm">
            <div className="p-5 sm:p-6" style={{backgroundColor:colors[index%colors.length]}}>
