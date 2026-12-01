@@ -207,7 +207,7 @@ export default function FirstFindingsPage() {
       {authReady && !session && <div className={panel}>
         <h2 className="text-xl font-black">Sign in with your UII student account</h2>
         <p className="mt-2 mb-4 text-sm">Activities and evidence are saved only to projects you are authorized to access.</p>
-        <Link className="font-bold underline" href="/learn">Sign in to continue</Link>
+        <Link className="font-bold underline" href="/learn?entry=pilot">Sign in to continue</Link>
       </div>}
       {error && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">
         {error} <button type="button" disabled={checking || saving} className="ml-2 min-h-11 font-bold underline disabled:opacity-50" onClick={() => void verifySaved()}>{eligible ? 'Recheck saved evidence' : 'Try again'}</button>
