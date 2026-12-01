@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { AuthTimeoutError, withAuthDeadline } from "@/lib/auth-timeout";
 import { authRedirectUrl } from "@/lib/auth-redirect";
+import { learningReturnPath } from "@/lib/classroom-entry";
 import { ArrowRight, CheckCircle2, Mail, RefreshCcw } from "lucide-react";
 
 const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN === "true";
@@ -57,7 +58,7 @@ export function LearningAuthForm() {
       if (signUp) {
         const result = await withAuthDeadline(() => auth.signUp({
           email: email.trim(), password, options: {
-            emailRedirectTo: authRedirectUrl(window.location.origin, window.location.pathname),
+            emailRedirectTo: authRedirectUrl(window.location.origin, learningReturnPath(window.location.pathname, window.location.search)),
             // Metadata represents an interest/request, NEVER an authorization role.
             // The NestJS JwtAuthGuard always provisions STUDENT until a trusted
             // administrator approves a teaching or mentoring account.
@@ -110,7 +111,7 @@ export function LearningAuthForm() {
     try {
       const result = await withAuthDeadline(() => getSupabaseBrowserClient().auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: authRedirectUrl(window.location.origin, window.location.pathname) },
+        options: { redirectTo: authRedirectUrl(window.location.origin, learningReturnPath(window.location.pathname, window.location.search)) },
       }));
       if (result.error || !result.data.url) throw new Error("Google sign-in unavailable");
     } catch {
@@ -126,7 +127,7 @@ export function LearningAuthForm() {
       const result = await withAuthDeadline(() => getSupabaseBrowserClient().auth.resend({
         type: "signup",
         email: confirmationEmail,
-        options: { emailRedirectTo: authRedirectUrl(window.location.origin, window.location.pathname) },
+        options: { emailRedirectTo: authRedirectUrl(window.location.origin, learningReturnPath(window.location.pathname, window.location.search)) },
       }));
       if (result.error) throw result.error;
       setResendCooldown(60);
