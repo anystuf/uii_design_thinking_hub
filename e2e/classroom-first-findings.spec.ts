@@ -187,7 +187,8 @@ test('HCI: even partially answered work is protected when changing teams', async
   await expect(first).toBeEnabled();
   await first.fill('A partly completed observation');
   await expect(page.getByText('1 of 13 answers filled')).toBeVisible();
-  const team = page.getByLabel('Your team');
+  const team = page.getByRole('combobox', { name: 'Your team', exact: true });
+  await expect(team).toBeEnabled();
   page.once('dialog', async dialog => { expect(dialog.message()).toContain('discards unsaved answers'); await dialog.dismiss(); });
   await team.selectOption('team-2');
   await expect(team).toHaveValue('team-1');
