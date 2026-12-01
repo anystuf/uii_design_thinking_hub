@@ -63,7 +63,17 @@ test("authenticated journey searches real course topics without enrolling or fab
   await expect(page.getByRole("button", {name: /Empathy Research/})).toBeVisible();
   await expect(page.getByRole("button", {name: /Rapid Prototyping/})).toHaveCount(0);
   const map = page.getByRole("region", {name: "One journey. No fixed path."});
+  await expect(map.getByTestId("uii-infinity-compact-journey")).toBeVisible();
+  await expect(map.getByTestId("uii-infinity-journey")).toBeHidden();
+  await expect(map.getByRole("button", {name: /MODE \/ 01.*Empathize/})).toHaveAttribute("aria-pressed","true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1654, height: 815 });
+  await expect(map.getByTestId("uii-infinity-journey")).toBeVisible();
+  await expect(map.getByTestId("uii-infinity-compact-journey")).toBeHidden();
+  await expect(map.getByRole("button", {name: /MODE \//})).toHaveCount(5);
+  expect(await map.getByTestId("uii-infinity-compact-path").getAttribute("d")).toBe(await map.getByTestId("uii-infinity-ribbon-path").getAttribute("d"));
   await map.getByRole("button", {name: /MODE \/ 04.*Prototype/}).click();
+  await expect(map.getByRole("button", {name: /MODE \/ 04.*Prototype/})).toHaveAttribute("aria-pressed","true");
   await expect(page.getByRole("button", {name: /Rapid Prototyping/})).toBeVisible();
   await expect(page.getByRole("button", {name: /Empathy Research/})).toHaveCount(0);
   await page.getByRole("button", {name: "Browse all courses"}).click();
