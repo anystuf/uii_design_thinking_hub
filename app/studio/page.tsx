@@ -11,7 +11,7 @@ import { VisualProjectJourney } from '@/components/visual-project-journey';
 import { activityFieldFilled, parseCrazyEight, serializeCrazyEight } from '@/lib/activity-canvas';
 import { getStudioGuidedStep } from '@/lib/studio-guidance';
 import { guideForStage } from '@/lib/stage-experience';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   ArrowLeft, BookOpen, CheckCircle2, ClipboardList, FileText,
@@ -204,26 +204,6 @@ export default function DesignStudioPage() {
     return () => { active = false; };
   }, [courseId, token]);
 
-  // Course Player -> Compass -> Studio now preserves the real learning context.
-  // The backend remains the source of authorization for challenge and team IDs.
-  useEffect(() => {
-    if (!token || user?.role !== 'STUDENT' || !courseId || challenges.length === 0) return;
-    const params = new URLSearchParams(window.location.search);
-    if (!params.has('mode') || guidedAutoOpenedCourse.current === courseId) return;
-    const eligible = challenges.filter(item => item.courseId === courseId);
-    const inCourseTeam = myTeams.find(item => item.challenge?.courseId === courseId);
-    const picked = eligible.find(item => item.id === params.get('challenge')) ||
-      eligible.find(item => item.id === inCourseTeam?.challengeId) ||
-      eligible.find(item => item.status === 'PUBLISHED');
-    if (!picked) return;
-    guidedAutoOpenedCourse.current = courseId;
-    void run(async () => {
-      await loadChallenge(picked.id);
-      const mine = myTeams.find(item => item.challengeId === picked.id);
-      if (mine) await loadTeam(mine.id);
-    });
-  }, [token, courseId, user?.role, challenges, myTeams]);
-
   useEffect(() => {
     if (!team || window.location.hash !== '#project-discussion') return;
     const id = window.requestAnimationFrame(() => {
@@ -233,14 +213,15 @@ export default function DesignStudioPage() {
   }, [team]);
 
   function clean() { setError(''); setNotice(''); }
-  function report(err: unknown) { setError(err instanceof Error ? err.message : 'Operation failed.'); }
-  async function run(fn: () => Promise<void>) {
+  const run = useCallback(async (fn: () => Promise<void>) => {
     if (saveLock.current) return;
-    clean(); setBusy(true);
-    try { await fn(); } catch (err) { report(err); } finally { setBusy(false); }
-  }
+    setError(''); setNotice(''); setBusy(true);
+    try { await fn(); } catch (err) {
+      if (activeAccount.current === accountScope) setError(err instanceof Error ? err.message : 'Operation failed.');
+    } finally { if (activeAccount.current === accountScope) setBusy(false); }
+  }, [accountScope]);
 
-  async function loadChallenge(challengeId: string) {
+  const loadChallenge = useCallback(async (challengeId: string) => {
     const [detail, currentTeams, assignments] = await Promise.all([
       request<Challenge>(token, '/challenges/' + challengeId),
       request<Team[]>(token, '/challenges/' + challengeId + '/teams'),
@@ -249,16 +230,37 @@ export default function DesignStudioPage() {
     if (activeAccount.current !== accountScope) return;
     setChallenge(detail); setTeams(currentTeams); setAssigned(assignments);
     setTeam(null); setActivities([]); setActiveActivity(null); setDirty(false);
-  }
+  }, [token, accountScope]);
 
-  async function loadTeam(projectId: string) {
+  const loadTeam = useCallback(async (projectId: string) => {
     const [detail, saved] = await Promise.all([
       request<Team>(token, '/teams/' + projectId),
       request<ProjectActivity[]>(token, '/projects/' + projectId + '/activities'),
     ]);
     if (activeAccount.current !== accountScope) return;
     setTeam(detail); setActivities(saved); setActiveActivity(null); setAnswers({}); setDirty(false);
-  }
+  }, [token, accountScope]);
+
+  // Resolve a deep link only once for the current authorized course. Use stable
+  // callbacks instead of suppressing exhaustive-deps or triggering on every render.
+  useEffect(() => {
+    if (!token || user?.role !== 'STUDENT' || !courseId || !challenges.length) return;
+    const params = new URLSearchParams(window.location.search);
+    const key = accountScope + ':' + courseId;
+    if (!params.has('mode') || guidedAutoOpenedCourse.current === key) return;
+    const eligible = challenges.filter(item => item.courseId === courseId);
+    const inCourseTeam = myTeams.find(item => item.challenge?.courseId === courseId);
+    const picked = eligible.find(item => item.id === params.get('challenge')) ||
+      eligible.find(item => item.id === inCourseTeam?.challengeId) || eligible.find(item => item.status === 'PUBLISHED');
+    if (!picked) return;
+    guidedAutoOpenedCourse.current = key;
+    void run(async () => {
+      await loadChallenge(picked.id);
+      if (activeAccount.current !== accountScope) return;
+      const mine = myTeams.find(item => item.challengeId === picked.id);
+      if (mine) await loadTeam(mine.id);
+    });
+  }, [token, accountScope, courseId, user?.role, challenges, myTeams, run, loadChallenge, loadTeam]);
 
   async function createChallenge(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
