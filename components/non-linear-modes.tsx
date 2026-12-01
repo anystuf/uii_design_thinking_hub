@@ -20,7 +20,7 @@ const modes = [
 type Mode = (typeof modes)[number];
 export type JourneyMode = Mode['query'];
 
-function ModeCard({ mode, className = "", onSelect, compact = false }: { mode: Mode; className?: string; onSelect?: (mode: JourneyMode) => void; compact?: boolean }) {
+function ModeCard({ mode, className = "", onSelect, compact = false, selected, summary, disabled }: { mode: Mode; className?: string; onSelect?: (mode: JourneyMode) => void; compact?: boolean; selected?: boolean; summary?: string; disabled?: boolean }) {
   const Icon = mode.icon;
 
   const classes =
@@ -29,7 +29,7 @@ function ModeCard({ mode, className = "", onSelect, compact = false }: { mode: M
         "shadow-[0_16px_38px_rgba(16,47,57,.09)] transition duration-300 " +
         "hover:-translate-y-1.5 hover:shadow-[0_24px_45px_rgba(16,47,57,.16)] " +
         "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#173445] " +
-        "motion-reduce:transition-none motion-reduce:transform-none " + className;
+        "motion-reduce:transition-none motion-reduce:hover:translate-y-0 disabled:opacity-60 " + (selected ? "ring-2 ring-[#173445] ring-offset-2 " : "") + className;
   const content = <>
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-black tracking-[.035em]">MODE / {mode.number}</span>
@@ -45,9 +45,10 @@ function ModeCard({ mode, className = "", onSelect, compact = false }: { mode: M
           <p className="mt-2 text-[12px] italic leading-5 text-[#34464e]">{mode.phrase}</p>
         </div>
       </div>
+      {summary !== undefined && <p className="mt-3 border-t border-[#213b3b]/20 pt-2 text-xs font-bold leading-5">{summary}</p>}
     </>;
   const style = { backgroundColor: mode.bg };
-  return onSelect ? <button type="button" className={classes} style={style} onClick={() => onSelect(mode.query)}>{content}</button> : <Link href={"/demo?course=" + mode.query} className={classes} style={style}>{content}</Link>;
+  return onSelect ? <button type="button" aria-pressed={selected} disabled={disabled} className={classes} style={style} onClick={() => onSelect(mode.query)}>{content}</button> : <Link href={"/demo?course=" + mode.query} className={classes} style={style}>{content}</Link>;
 }
 
 /** The ribbon and its arrows share the same cubic Bezier geometry. */
@@ -178,7 +179,7 @@ function InfinityRibbon({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function NonLinearModes({ compact = false, onSelect }: { compact?: boolean; onSelect?: (mode: JourneyMode) => void } = {}) {
+export function NonLinearModes({ compact = false, onSelect, selectedMode, summaries, disabled }: { compact?: boolean; onSelect?: (mode: JourneyMode) => void; selectedMode?: JourneyMode; summaries?: Partial<Record<JourneyMode,string>>; disabled?: boolean } = {}) {
   const positions = [
     "left-[12%] top-6",
     "left-[1%] top-[348px]",
@@ -199,7 +200,7 @@ export function NonLinearModes({ compact = false, onSelect }: { compact?: boolea
           <ArrowLeftRight aria-hidden="true" className="mx-auto mt-2 text-[#889ba0]" size={24} />
         </div>
         {modes.map((mode, index) => (
-          <ModeCard key={mode.number} mode={mode} className={"absolute !w-[285px] " + positions[index]} onSelect={onSelect} />
+          <ModeCard key={mode.number} mode={mode} className={"absolute !w-[285px] " + positions[index]} onSelect={onSelect} selected={selectedMode === undefined ? undefined : selectedMode === mode.query} summary={summaries?.[mode.query]} disabled={disabled} />
         ))}
       </div>}
 
@@ -212,7 +213,7 @@ export function NonLinearModes({ compact = false, onSelect }: { compact?: boolea
           <InfinityRibbon compact />
         </div>
         <div className={"-mt-1 grid gap-4 sm:grid-cols-2 " + (compact ? "lg:grid-cols-3" : "")}>
-          {modes.map((mode) => <ModeCard key={mode.number} mode={mode} onSelect={onSelect} compact={compact} />)}
+          {modes.map((mode) => <ModeCard key={mode.number} mode={mode} onSelect={onSelect} compact={compact} selected={selectedMode === undefined ? undefined : selectedMode === mode.query} summary={summaries?.[mode.query]} disabled={disabled} />)}
         </div>
       </div>
     </div>
