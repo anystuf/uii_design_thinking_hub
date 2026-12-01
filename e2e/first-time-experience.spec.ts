@@ -14,6 +14,17 @@ test('only fixed classroom intents survive auth; never arbitrary return URLs or 
  expect(deterministicGuide('Why Design Thinking?','GUEST','/').text).toContain('understand real needs');
 });
 
+test('public learning topics survive auth without preserving untrusted query values',()=>{
+ for(const topic of ['foundations','empathy','framing','ideation','prototyping','iteration']){
+  const path=learningReturnPath('/learn','?topic='+topic+'&role=ADMIN&next=//outside.example');
+  expect(path).toBe('/learn?topic='+topic);
+  expect(authRedirectUrl('https://uii-dt-thanh-pilot.vercel.app',path)).toBe('https://uii-dt-thanh-pilot.vercel.app/learn?topic='+topic);
+ }
+ expect(learningReturnPath('/learn','?topic=https://outside.example')).toBe('/learn');
+ expect(learningReturnPath('/learn','?entry=pilot&topic=empathy')).toBe('/learn?entry=pilot');
+ expect(learningReturnPath('/dashboard','?topic=empathy')).toBe('/dashboard');
+});
+
 test('first-time visitor can understand the purpose and find the classroom entry at 320px',async({page})=>{
  test.skip(!!process.env.E2E_BASE_URL,'Local fixture only');
  await page.setViewportSize({width:320,height:844});
