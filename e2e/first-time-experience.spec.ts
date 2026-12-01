@@ -51,7 +51,7 @@ test('homepage connects all five modes to the live learning workspace',async({pa
   await expect(nav.getByRole('link',{name:label,exact:true})).toHaveAttribute('href','/learn?topic='+topic);
  }
  await nav.getByRole('link',{name:'Empathize',exact:true}).click();
- await expect(page).toHaveURL(/\\/learn\\?topic=empathy$/);
+ await expect(page).toHaveURL(url=>url.pathname==='/learn' && url.searchParams.get('topic')==='empathy');
  await expect(page.getByRole('heading',{name:'Continue exploring Empathize'})).toBeVisible();
 });
 
