@@ -88,11 +88,11 @@ function ribbonSample(segment: number, t: number) {
 }
 
 /** A chevron is anchored on the centerline, aligned with the path tangent. */
-function RibbonDirection({ segment, t }: { segment: number; t: number }) {
+function RibbonDirection({ segment, t, compact = false }: { segment: number; t: number; compact?: boolean }) {
   const { x, y, angle } = ribbonSample(segment, t);
   return (
     <g
-      data-testid="uii-ribbon-arrow"
+      data-testid={compact ? "uii-ribbon-arrow-compact" : "uii-ribbon-arrow"}
       data-segment={segment}
       data-curve-t={t}
       transform={"translate(" + x.toFixed(3) + " " + y.toFixed(3) + ") rotate(" + angle.toFixed(3) + ")"}
@@ -142,10 +142,10 @@ function InfinityRibbon({ compact = false }: { compact?: boolean }) {
           data-testid="uii-infinity-compact-path" d={ribbonPath}
           stroke="url(#uii-infinity-compact)" strokeWidth="69" strokeLinecap="round" strokeLinejoin="round"
         />
-        <RibbonDirection segment={0} t={0.22} />
-        <RibbonDirection segment={5} t={0.19} />
-        <RibbonDirection segment={2} t={0.26} />
-        <RibbonDirection segment={3} t={0.75} />
+        <RibbonDirection segment={0} t={0.22} compact />
+        <RibbonDirection segment={5} t={0.19} compact />
+        <RibbonDirection segment={2} t={0.26} compact />
+        <RibbonDirection segment={3} t={0.75} compact />
         <IterationSymbol cx={695} cy={259} />
       </svg>
     );
