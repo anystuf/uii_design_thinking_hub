@@ -11,6 +11,7 @@ import { WorkspaceLoading } from '@/components/workspace-loading';
 import { authenticatedApi, workspaceProfile } from '@/lib/authenticated-api';
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
 import { withAuthDeadline } from '@/lib/auth-timeout';
+import { isFirstFindingsEvidence } from '@/lib/first-findings';
 import {
   studentClassroomNextAction,
   teacherClassroomNextAction,
@@ -23,7 +24,7 @@ type Course = { id: string; title: string; status: string; createdById?: string 
 type Enrollment = { id: string; courseId: string; course: Course };
 type Team = { id: string; title: string; currentStage: string; challengeId?: string | null; challenge?: { title: string } };
 type Activity = { id: string; status: string };
-type Evidence = { id: string; versions?: { id: string }[] };
+type Evidence = { id: string; title: string; versions?: { id: string }[] };
 type Submission = { id: string; status: string; version: number; submittedAt: string };
 type Challenge = { id: string; title: string; status: string };
 type Rubric = { versions?: { status: string }[] };
@@ -55,7 +56,9 @@ function StepGuide({ student }: { student: boolean }) {
 export default function ClassroomPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [account, setAccount] = useState<Account | null>(null);
+  const [verified, setVerified] = useState<{token: string; account: Account} | null>(null);
+  const [pilotEntry, setPilotEntry] = useState(false);
+  useEffect(() => { setPilotEntry(new URLSearchParams(window.location.search).get('pilot') === 'first-findings'); }, []);
   const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
@@ -65,7 +68,7 @@ export default function ClassroomPage() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [teamId, setTeamId] = useState('');
-  const [studentData, setStudentData] = useState<Partial<StudentClassroomData>>({});
+  const [studentData, setStudentData] = useState<Partial<StudentClassroomData> & {firstFindingsSaved?: boolean}>({});
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState('');
@@ -74,6 +77,7 @@ export default function ClassroomPage() {
   const [rubricCount, setRubricCount] = useState<number | undefined>();
 
   const token = session?.access_token ?? '';
+  const account = token && verified?.token === token ? verified.account : null;
   const isStudent = account?.role === 'STUDENT';
   const isTeacher = account?.role === 'LECTURER' || account?.role === 'ADMIN';
   const activeTeam = teams.find(t => t.id === teamId);
@@ -104,11 +108,10 @@ export default function ClassroomPage() {
   }, []);
 
   useEffect(() => {
-    if (!token) {
-      setAccount(null); setEnrollments([]); setTeams([]); setStudentData({});
-      setCourses([]); setChallenges([]); setQueueCount(undefined);
-      return;
-    }
+    setVerified(null); setEnrollments([]); setTeams([]); setStudentData({});
+    setCourses([]); setChallenges([]); setQueueCount(undefined); setRubricCount(undefined);
+    setDetailLoading(false);
+    if (!token) { setLoading(false); return; }
     let active = true;
     setLoading(true); setError(''); setDetailError('');
     void (async () => {
@@ -116,7 +119,6 @@ export default function ClassroomPage() {
         // Role is always loaded from the authenticated backend, never a query parameter.
         const me = await workspaceProfile<Account>(token, refresh > 0);
         if (!active) return;
-        setAccount(me);
         if (me.role === 'STUDENT') {
           const [registered, mine] = await Promise.all([
             authenticatedApi<Enrollment[]>('/courses/my-enrollments', token),
@@ -139,6 +141,7 @@ export default function ClassroomPage() {
           const owned = me.role === 'ADMIN' ? allCourses : allCourses.filter(c => c.createdById === me.id);
           setCourseId(prior => owned.some(c => c.id === prior) ? prior : owned[0]?.id ?? '');
         }
+        if (active) setVerified({token, account:me});
       } catch {
         if (active) setError('Classroom data could not be loaded. Retry; progress has not been verified.');
       } finally {
@@ -165,6 +168,7 @@ export default function ClassroomPage() {
         completedActivities: activities.filter(a => a.status === 'COMPLETED').length,
         evidenceCount: evidence.filter(e => (e.versions?.length ?? 0) > 0).length,
         submissionStatus: latest?.status ?? null,
+        firstFindingsSaved: evidence.some(isFirstFindingsEvidence),
       });
     }).catch(() => {
       if (active) setDetailError('Some project data could not be loaded. Refresh before submitting to avoid duplicates.');
@@ -190,7 +194,7 @@ export default function ClassroomPage() {
     return () => { active = false; };
   }, [token, isTeacher, courseId, refresh]);
 
-  const next = isStudent
+  const standardNext = isStudent
     ? studentClassroomNextAction({
         enrollmentCount: enrollments.length, teamCount: teams.length,
         activityCount: studentData.activityCount, completedActivities: studentData.completedActivities,
@@ -203,6 +207,11 @@ export default function ClassroomPage() {
         pendingReviews: queueCount,
       });
   const checking = loading || detailLoading || !!error || !!detailError;
+  const pilotReady = pilotEntry && isStudent && enrollments.length > 0 && !!activeTeam && !checking && studentData.submissionStatus === null && studentData.firstFindingsSaved !== undefined;
+  const next = pilotReady ? studentData.firstFindingsSaved
+    ? {stage:'Pilot · Prepare submission',title:'Prepare your one-slide summary',detail:'Your team has saved First Findings evidence. Attach the summary and select evidence versions before submitting for review.',href:'/evidence?projectId='+encodeURIComponent(activeTeam!.id)}
+    : {stage:'Pilot · Activity 2',title:'Start First Findings',detail:'Investigate two real problems before choosing a solution. Produce two problem analyses, supporting evidence and one summary slide for a two-minute presentation. Use only the test team approved by your lecturer.',href:'/classroom/first-findings?projectId='+encodeURIComponent(activeTeam!.id)}
+    : standardNext;
 
   async function signOut() {
     await getSupabaseBrowserClient().auth.signOut();
@@ -232,7 +241,7 @@ export default function ClassroomPage() {
         {authReady && !session && <section className={card}>
           <h2 className="text-xl font-black">Sign in to begin</h2>
           <p className="mt-2 mb-4 text-sm">You need a verified UII account to view your activities, team, and submissions.</p>
-          <ActionLink href="/learn">Sign in to UII</ActionLink>
+          <ActionLink href={pilotEntry ? "/learn?entry=pilot" : "/learn?entry=classroom"}>Sign in to UII</ActionLink>
         </section>}
 
         {account && (isTeacher || isStudent) && <>
@@ -244,20 +253,21 @@ export default function ClassroomPage() {
             </p>
             {!checking && <Link href={next.href}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#f8d0ad] px-5 py-3 text-sm font-bold text-[#173445] hover:bg-white">
-              Continue with this step <ArrowRight size={17} aria-hidden="true"/>
+              {pilotReady ? (studentData.firstFindingsSaved ? 'Prepare summary and submit' : 'Start activity') : 'Continue with this step'} <ArrowRight size={17} aria-hidden="true"/>
             </Link>}
           </section>
-          <StepGuide student={isStudent}/>
-          {isStudent && <section className="rounded-[22px] border border-[#b9d9cd] bg-[#f2f8f2] p-5 sm:p-6" aria-label="Today's featured activity">
-            <p className="text-xs font-black uppercase tracking-[.15em] text-[#8b4d25]">CHAPTER 10 · FIRST FINDINGS</p>
+          {pilotEntry && isStudent && <p className="rounded-xl border border-[#b9d9cd] bg-[#eaf5ed] p-3 text-sm leading-6">Controlled pilot: use your lecturer-approved test account and team. Do not enter real student records or identifying interview details. <Link href="/pilot" className="font-bold underline">Pilot instructions</Link></p>}
+          <details className="rounded-2xl border bg-white p-4"><summary className="min-h-11 cursor-pointer font-bold">See the classroom workflow</summary><StepGuide student={isStudent}/></details>
+          {isStudent && !checking && !!activeTeam && !pilotReady && <section className="rounded-[22px] border border-[#b9d9cd] bg-[#f2f8f2] p-5 sm:p-6" aria-label="Optional pilot practice">
+            <p className="text-xs font-black uppercase tracking-[.15em] text-[#8b4d25]">OPTIONAL PILOT PRACTICE · CHAPTER 10</p>
             <h2 className="mt-2 text-xl font-black">Start with two real-world problems</h2>
             <p className="mt-2 max-w-2xl text-sm leading-7 text-[#465f62]">
-              Activity 2 (slides 64–65): describe two problems, supporting sources, affected people,
+              If your lecturer has selected Activity 2 for the pilot (slides 64–65), describe two problems, supporting sources, affected people,
               their current responses, resources, and value. Prepare one summary slide and a two-minute presentation.
             </p>
             <Link href={teamId ? '/classroom/first-findings?projectId=' + encodeURIComponent(teamId) : '/classroom/first-findings'}
               className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#173445] px-5 py-3 text-sm font-bold text-white">
-              Open Activity 2 <ArrowRight size={16} aria-hidden="true"/>
+              Open pilot practice <ArrowRight size={16} aria-hidden="true"/>
             </Link>
           </section>}
           {isTeacher && courseId && !loading && !detailLoading && <TeacherClassroomBoard
@@ -272,7 +282,7 @@ export default function ClassroomPage() {
             {isStudent && teams.length > 0 && <div className="mt-3">
               <label htmlFor="pilot-project" className="block text-sm font-bold">Select project</label>
               <select id="pilot-project" className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                value={teamId} onChange={event => setTeamId(event.target.value)}>
+                value={teamId} onChange={event => { setStudentData({}); setTeamId(event.target.value); }}>
                 {teams.map(t => <option value={t.id} key={t.id}>{t.title}</option>)}
               </select>
             </div>}
