@@ -1,15 +1,16 @@
 import Link from "next/link";
 import {
-  ArrowDown, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2,
-  ChevronRight, Lightbulb, MapPin, MousePointer2,
-  PenLine, Play, Rocket, Sparkles, Users, WandSparkles,
+  ArrowRight, ArrowUpRight, BookOpen, GraduationCap,
+  ChevronRight, Lightbulb, MousePointer2,
+  Play, Sparkles, Users,
 } from "lucide-react";
 import { DemoPhoto } from "@/components/demo-photo";
 import { NonLinearModes } from "@/components/non-linear-modes";
 import { HomeEntryAction } from "@/components/home-entry-action";
+import { WhyDesignThinking } from "@/components/why-design-thinking";
 import {
-  DEMO_COURSES, DEMO_EVENTS, DEMO_EXERCISES, DEMO_PHOTOS, DEMO_PROJECTS,
-  DEMO_QUOTES, DEMO_TOOLS,
+  DEMO_COURSES, DEMO_EXERCISES, DEMO_PHOTOS, DEMO_PROJECTS,
+  DEMO_TOOLS,
 } from "@/lib/demo-content";
 
 function Eyebrow({children,dark=false}:{children:React.ReactNode;dark?:boolean}) {
@@ -39,11 +40,12 @@ export function UIIPublicLanding() {
             <span className="text-[13px] font-black leading-tight tracking-tight sm:text-[15px]">Design Thinking<br/>Hub</span>
           </Link>
           <nav aria-label="Homepage navigation" className="hidden items-center gap-6 text-[13px] font-bold text-[#354d55] xl:flex">
+            <a href="#why" className="hover:text-[#c04425]">Why Design Thinking?</a>
             <a href="#how" className="hover:text-[#c04425]">How it works</a>
             <a href="#courses" className="hover:text-[#c04425]">Courses</a>
             <a href="#tools" className="hover:text-[#c04425]">Tools</a>
             <a href="#projects" className="hover:text-[#c04425]">Projects</a>
-            <a href="#events" className="hover:text-[#c04425]">Workshops</a>
+            <Link href="/pilot" className="hover:text-[#c04425]">Pilot guide</Link>
           </nav>
           <div className="flex items-center gap-2">
             <Link href="/demo" className="hidden min-h-11 items-center rounded-full border border-[#1b3848] px-5 text-xs font-extrabold text-[#1b3848] transition hover:bg-white sm:inline-flex">Try demo exercises</Link>
@@ -51,11 +53,12 @@ export function UIIPublicLanding() {
           </div>
         </div>
         <nav aria-label="Mobile quick navigation" className="flex gap-6 overflow-x-auto border-t border-[#e6e8e1] px-5 py-2.5 text-xs font-bold text-[#354d55] xl:hidden sm:px-9">
+          <a className="shrink-0" href="#why">Why Design Thinking?</a>
           <a className="shrink-0" href="#how">How it works</a>
           <a className="shrink-0" href="#courses">Courses</a>
           <a className="shrink-0" href="#tools">Tools</a>
           <a className="shrink-0" href="#projects">Projects</a>
-          <a className="shrink-0" href="#events">Events</a>
+          <Link className="shrink-0" href="/pilot">Pilot guide</Link>
         </nav>
       </header>
 
@@ -71,12 +74,16 @@ export function UIIPublicLanding() {
                 </span><br/>when we <span className="text-[#a82b21]">make.</span>
               </h1>
               <p className="mt-11 max-w-[590px] text-xl font-bold leading-8 sm:text-[24px] sm:leading-9">Learn Design Thinking by doing.</p>
-              <p className="mt-4 max-w-[550px] text-[15px] leading-8 text-[#30545c]">Explore lessons, interview users, generate ideas, build prototypes, and test. A creative space for students, lecturers, and people who want to make a positive impact.</p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/demo" className="inline-flex min-h-12 items-center gap-3 rounded-full bg-[#ba3024] px-7 py-3 text-sm font-black text-white shadow-[0_8px_0_#d63a2b] transition hover:-translate-y-0.5 hover:bg-[#94251e]">Try a lesson <ArrowRight size={18}/></Link>
-                <Link href="/demo#studio-self-guided" className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#d6e0d5] bg-white/90 px-6 text-sm font-black text-[#173445] hover:bg-white">Try self-guided Design Studio <ArrowRight size={17}/></Link>
-                <Link href="/learn" className="inline-flex min-h-12 items-center gap-2 rounded-full border-2 border-[#163445] bg-white px-7 py-3 text-sm font-extrabold text-[#163445] hover:bg-[#faf8f1]">Explore courses <BookOpen size={17}/></Link>
-              </div>
+              <p className="mt-4 max-w-[550px] text-[15px] leading-8 text-[#30545c]">Understand what people need before you build a solution. Learn to ask better questions, test ideas and create something that genuinely helps.</p>
+              <section aria-labelledby="entry-heading" className="mt-8 rounded-[24px] border border-[#92c9d7] bg-white/90 p-4 sm:p-5">
+                <h2 id="entry-heading" className="text-lg font-black text-[#173445]">What brings you here?</h2>
+                <div className="mt-3 grid gap-2">
+                  <Link href="/learn?entry=classroom" className="flex min-h-14 items-center gap-3 rounded-xl bg-[#173445] p-3 text-white hover:bg-[#285365] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2"><GraduationCap aria-hidden="true" className="shrink-0"/><span className="min-w-0 flex-1"><strong className="block text-sm">I am here for my class</strong><span className="mt-1 block text-xs leading-5 text-[#e0edec]">Find my team and next activity.</span></span><ArrowRight aria-hidden="true" size={18}/></Link>
+                  <Link href="/demo?course=foundations" className="flex min-h-14 items-center gap-3 rounded-xl border border-[#b9cbd0] bg-white p-3 text-[#173445] hover:bg-[#faf8f1]"><BookOpen aria-hidden="true" className="shrink-0"/><span className="min-w-0 flex-1"><strong className="block text-sm">I want to learn Design Thinking</strong><span className="mt-1 block text-xs leading-5">Try a lesson without an account.</span></span><ArrowRight aria-hidden="true" size={18}/></Link>
+                  <Link href="/learn?entry=classroom" className="flex min-h-14 items-center gap-3 rounded-xl border border-[#b9cbd0] bg-white p-3 text-[#173445] hover:bg-[#faf8f1]"><Users aria-hidden="true" className="shrink-0"/><span className="min-w-0 flex-1"><strong className="block text-sm">I am a lecturer</strong><span className="mt-1 block text-xs leading-5">Open your verified teaching workspace.</span></span><ArrowRight aria-hidden="true" size={18}/></Link>
+                </div>
+                <Link href="/pilot" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#173445] underline">Joining the classroom pilot? Read the quick guide <ArrowRight size={16} aria-hidden="true"/></Link>
+              </section>
               <div className="mt-11 flex flex-wrap items-center gap-3">
                 <DemoFlag/>
                 <span className="text-xs font-semibold text-[#3a5a63]">This introduction contains example activities, not measured student outcomes.</span>
@@ -100,10 +107,12 @@ export function UIIPublicLanding() {
           </div>
         </section>
 
+        <WhyDesignThinking />
+
         <section id="how" className="scroll-mt-32 px-5 py-20 sm:px-9 lg:py-28 xl:px-14">
           <div className="mx-auto max-w-[1390px]">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
-              <SectionTitle eyebrow="01 / THE WAY WE LEARN" title="One journey. No fixed path." desc="Move freely between five modes. Start with a question and a small action, then revisit your ideas as you gather evidence."/>
+              <SectionTitle eyebrow="01 / THE WAY WE LEARN" title="One journey. No fixed path." desc="Each mode helps you replace guesses with evidence: understand people, frame the problem, explore alternatives, build to learn and test. Revisit any mode as your understanding changes."/>
               <Link href="/demo" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#203d45] px-5 text-sm font-extrabold hover:bg-white">Explore the demo <ArrowUpRight size={17}/></Link>
             </div>
             <NonLinearModes />
@@ -186,34 +195,6 @@ export function UIIPublicLanding() {
           <div className="mx-auto grid max-w-[1390px] items-center gap-9 lg:grid-cols-[1fr_auto]">
             <div><Eyebrow>05 / TRY IT NOW</Eyebrow><h2 className="mt-4 max-w-[860px] text-[clamp(2.1rem,4.5vw,4.7rem)] font-black leading-[1.08] tracking-[-.05em]">Try a small exercise. <span className="text-[#ffc27b]">Discover a new perspective.</span></h2><p className="mt-5 max-w-[620px] text-sm leading-7 text-[#d6e4e9]">Try a quiz, write a reflection, or sketch a prototype. The demo works in your browser without affecting LMS grades or storing account data.</p></div>
             <Link href="/demo" className="inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-[#f5c96c] px-8 text-sm font-black text-[#173345] transition hover:-translate-y-1 hover:bg-[#ffdf94]">Start a demo exercise <Play fill="currentColor" size={17}/></Link>
-          </div>
-        </section>
-
-        <section id="stories" className="scroll-mt-32 px-5 py-20 sm:px-9 lg:py-24 xl:px-14">
-          <div className="mx-auto max-w-[1390px]">
-            <SectionTitle eyebrow="06 / THE LEARNING MINDSET" title="Learn more by listening." desc="Three fictional testimonials demonstrate different perspectives on learning. These quotations are examples, not verified endorsements."/>
-            <div className="mt-10 grid gap-5 lg:grid-cols-3">
-              {DEMO_QUOTES.map((quote,i)=><blockquote key={quote.role} className="flex min-h-[235px] flex-col justify-between rounded-[26px] p-7" style={{backgroundColor:["#e1e8fb","#ffe5ce","#d9edc3"][i]}}>
-                <span aria-hidden="true" className="text-6xl font-black leading-none text-[#e8583b]">“</span>
-                <p className="my-3 text-[18px] font-extrabold leading-relaxed tracking-tight">{quote.quote}</p>
-                <footer className="mt-3 border-t border-black/10 pt-4 text-xs font-bold text-[#506369]">{quote.role} · DEMO</footer>
-              </blockquote>)}
-            </div>
-          </div>
-        </section>
-
-        <section id="events" className="scroll-mt-32 bg-white px-5 py-20 sm:px-9 lg:py-24 xl:px-14">
-          <div className="mx-auto max-w-[1390px]">
-            <div className="flex flex-wrap items-end justify-between gap-6"><SectionTitle eyebrow="07 / LET'S LEARN TOGETHER" title="Workshops bring ideas and people together." desc="The schedule below is a mockup showing how workshops might appear. Events and dates are illustrative; registration is not open."/ ><DemoFlag/></div>
-            <div className="mt-10 grid gap-4 lg:grid-cols-4">
-              {DEMO_EVENTS.map((event,i)=><article key={event.title} className="rounded-[23px] border border-[#e2e8e2] bg-[#faf9f5] p-6">
-                <div className="flex items-center justify-between"><CalendarDays size={22} className="text-[#d14c2c]"/><span className="rounded-full bg-[#ffecd9] px-3 py-1.5 text-[10px] font-black text-[#a34926]">REGISTRATION NOT OPEN</span></div>
-                <p className="mt-7 text-xs font-black uppercase tracking-widest text-[#c04d2c]">{event.date}</p>
-                <h3 className="mt-3 text-xl font-black">{event.title}</h3>
-                <p className="mt-4 text-sm leading-6 text-[#586b6b]">{event.description}</p>
-                <p className="mt-6 border-t border-[#e4e5de] pt-4 text-xs font-semibold text-[#506369]"><MapPin size={14} className="mr-1 inline"/>{event.format}</p>
-              </article>)}
-            </div>
           </div>
         </section>
 
