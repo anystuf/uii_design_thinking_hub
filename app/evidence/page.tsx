@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { WorkspaceLoading } from '@/components/workspace-loading';
 import { WorkspaceNav } from '@/components/workspace-nav';
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   ArrowLeft, CheckCircle2, FileUp, FolderLock, History,
@@ -98,7 +98,31 @@ export default function EvidenceStudioPage() {
     }
   }, []);
 
+  const projectRequest = useRef(0);
+  const accountScope = session?.user.id ?? '';
   useEffect(() => {
+    projectRequest.current++;
+    setUser(null); setProjects([]); setProject(null); setEvidence([]); setSubmissions([]); setIterations([]);
+    setTitle(''); setDescription(''); setExternalUrl(''); setReflection(''); setNewVersionOf(null); setChosenFile(null); setFileAsset(null); setSelectedVersions({});
+    setMilestoneId(''); setSubmissionNote(''); setIterationReason(''); setIterationDecision('');
+  }, [accountScope]);
+
+  const load = useCallback(async (id: string, signal?: AbortSignal) => {
+    const requestId = ++projectRequest.current;
+    const [detail, versioned, snapshots, notes] = await Promise.all([
+      api<Project>(token, '/teams/' + id, { signal }),
+      api<Evidence[]>(token, '/projects/' + id + '/versioned-evidence', { signal }),
+      api<Submission[]>(token, '/projects/' + id + '/snapshot-submissions', { signal }),
+      api<Iteration[]>(token, '/projects/' + id + '/iteration-notes', { signal }),
+    ]);
+    if (signal?.aborted || requestId !== projectRequest.current) return;
+    setProject(detail); setEvidence(versioned); setSubmissions(snapshots); setIterations(notes);
+    setNewVersionOf(null); setFileAsset(null); setChosenFile(null);
+    setTitle(''); setDescription(''); setReflection(''); setExternalUrl(''); setSelectedVersions({});
+  }, [token]);
+
+  useEffect(() => {
+    const controller = new AbortController();
     if (!token) { setUser(null); setProjects([]); setProject(null); return; }
     let active = true;
     void (async () => {
@@ -112,25 +136,14 @@ export default function EvidenceStudioPage() {
         setUser(account); setProjects(list);
         const requested = new URLSearchParams(window.location.search).get('projectId');
         const first = list.find((item) => item.id === requested) ?? list[0];
-        if (first) await load(first.id);
+        if (first) await load(first.id, controller.signal);
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'Could not load projects.');
       } finally { if (active) setBusy(false); }
     })();
-    return () => { active = false; };
-  }, [token]);
+    return () => { active = false; controller.abort(); projectRequest.current++; };
+  }, [token, load]);
 
-  async function load(id: string) {
-    const [detail, versioned, snapshots, notes] = await Promise.all([
-      api<Project>(token, '/teams/' + id),
-      api<Evidence[]>(token, '/projects/' + id + '/versioned-evidence'),
-      api<Submission[]>(token, '/projects/' + id + '/snapshot-submissions'),
-      api<Iteration[]>(token, '/projects/' + id + '/iteration-notes'),
-    ]);
-    setProject(detail); setEvidence(versioned); setSubmissions(snapshots); setIterations(notes);
-    setNewVersionOf(null); setFileAsset(null); setChosenFile(null);
-    setTitle(''); setDescription(''); setReflection(''); setExternalUrl(''); setSelectedVersions({});
-  }
 
   function clean() { setNotice(''); setError(''); }
   function fail(err: unknown) { setError(err instanceof Error ? err.message : 'Request failed.'); }
