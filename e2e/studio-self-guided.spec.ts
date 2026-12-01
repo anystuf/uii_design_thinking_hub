@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { getStudioGuidedStep } from "../lib/studio-guidance";
+import { stageSummary, journeyEvents } from "../lib/project-journey";
 import { activityFieldFilled, parseCrazyEight, serializeCrazyEight } from "../lib/activity-canvas";
 
 test("guidance selects genuine next steps without inventing progress or forcing stages", () => {
@@ -62,6 +63,9 @@ test("student explores a real Studio task from existing team to persisted eviden
     else if(path==="/challenges/challenge/teams")result=[team];
     else if(path==="/challenges/challenge/activities")result=[];
     else if(path==="/teams/team")result=team;
+    else if(path==="/projects/team/versioned-evidence")result=[{id:"e-1",title:"Interview evidence",activeVersion:1,sprintStage:{stage:"EMPATHIZE"},versions:[{id:"v-1",version:1,title:"Interview evidence",createdAt:"2026-11-22T00:00:00Z"}]}];
+    else if(path==="/projects/team/snapshot-submissions")result=[{id:"s-1",version:1,scopeKey:"PROJECT",status:"REVIEWED",submittedAt:"2026-11-23T00:00:00Z",assessments:[{id:"a-1",decision:"REVISION_REQUESTED",feedback:"Add observation evidence.",totalScore:70}]}];
+    else if(path==="/projects/team/iteration-notes")return route.fulfill({status:503,json:{message:"Temporary unavailable"}});
     else if(path==="/projects/team/activities"&&method==="GET")result=activities;
     else if(path==="/projects/team/activities"&&method==="POST"){
       created++;
@@ -87,6 +91,16 @@ test("student explores a real Studio task from existing team to persisted eviden
   await expect(guide).toContainText("Tiếp tục cùng nhóm của bạn");
   await guide.getByRole("button",{name:"Mở không gian nhóm"}).click();
   await expect(guide).toContainText("Thử một phương pháp nhỏ");
+  const journey=page.getByTestId("visual-project-journey");
+  await expect(journey.getByRole("status")).toContainText("Unavailable does not mean zero");
+  await expect(journey.getByRole("button",{name:/MODE \/ 01.*Empathize/})).toContainText("1 evidence items");
+  await expect(journey.getByRole("region",{name:"Selected mode records"})).toContainText("Interview evidence");
+  await journey.getByText("Project submissions & lecturer feedback",{exact:true}).click();
+  await expect(journey.getByText("Add observation evidence.")).toBeVisible();
+  await journey.getByText("Project submissions & lecturer feedback",{exact:true}).click();
+  await journey.getByRole("button",{name:/MODE \/ 03.*Ideate/}).click();
+  await expect(journey.getByRole("region",{name:"Selected mode records"})).toContainText("No saved evidence in this mode");
+  await journey.getByRole("button",{name:/MODE \/ 01.*Empathize/}).click();
   await expect(page.getByText("Taskboard")).toBeHidden();
   await expect(guide.getByTestId("studio-extra-guidance")).not.toHaveAttribute("open");
   await guide.getByRole("button",{name:"Bắt đầu hoạt động"}).click();
@@ -103,6 +117,7 @@ test("student explores a real Studio task from existing team to persisted eviden
   await expect(guide.getByRole("link",{name:"Lưu minh chứng"}))
     .toHaveAttribute("href","/evidence?projectId=team");
   expect(completed).toBe(1);
+  await expect(journey.getByRole("button",{name:/MODE \/ 01.*Empathize/})).toContainText("1 completed");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
@@ -146,4 +161,18 @@ test("Crazy 8s text sketches preserve legacy idea pools and use the existing str
   expect(parseCrazyEight("Legacy brainstorm notes")).toBeNull();
   expect(activityFieldFilled("idea-cards", "ideas", "Legacy brainstorm notes")).toBe(true);
   expect(serializeCrazyEight(Array(8).fill("x".repeat(600))).length).toBeLessThan(5000);
+});
+
+
+test("journey counts never infer evidence or stage completion from missing records",()=>{
+  const acts=[{id:"a",mode:"EMPATHIZE" as const,status:"DRAFT",updatedAt:"2026-11-21T00:00:00Z",template:{name:"Interview"}}];
+  expect(stageSummary("EMPATHIZE",acts,null)).toEqual({drafts:1,completed:0,evidence:null});
+  expect(stageSummary("TEST",acts,[])).toEqual({drafts:0,completed:0,evidence:0});
+  const events=journeyEvents(acts,[{id:"e",title:"Observation",activeVersion:2,sprintStage:{stage:"EMPATHIZE"},versions:[
+    {id:"v1",version:1,title:"First",createdAt:"2026-11-22T00:00:00Z"},
+    {id:"v2",version:2,title:"Second",createdAt:"2026-11-24T00:00:00Z"},
+  ]}],[{id:"s",version:1,scopeKey:"PROJECT",status:"SUBMITTED",submittedAt:"2026-11-23T00:00:00Z"}],
+  [{id:"bad",reason:"unknown",nextDecision:"unknown",createdAt:"invalid"}]);
+  expect(events.map(e=>e.id)).toEqual(["version:v2","snapshot:s","version:v1","activity:a"]);
+  expect(events[1].stage).toBeNull();
 });
