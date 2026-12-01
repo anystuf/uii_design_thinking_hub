@@ -3,11 +3,12 @@
 import Link from "next/link";
 import {useCallback,useEffect,useState,type FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {ArrowRight,Check,Heart,MessageCircle,Plus,RefreshCcw,Send,ShieldCheck,Users} from "lucide-react";
+import {ArrowRight,Check,Heart,MessageCircle,Plus,RefreshCcw,ShieldCheck,Users} from "lucide-react";
 import {WorkspaceNav} from "@/components/workspace-nav";
 import {WorkspaceLoading} from "@/components/workspace-loading";
 import {SampleTeamGallery} from "@/components/learning-stage-workbench";
 import {CommunityQaBoard} from "@/components/community-qa-board";
+import {GalleryCritique} from "@/components/gallery-critique";
 import {getSupabaseBrowserClient} from "@/lib/supabase-browser";
 import {authenticatedApi,workspaceProfile} from "@/lib/authenticated-api";
 import {withAuthDeadline} from "@/lib/auth-timeout";
@@ -34,8 +35,9 @@ export default function CommunityPage(){
  const [feed,setFeed]=useState<CommunityPost[]>([]);
  const [projects,setProjects]=useState<Project[]>([]);
  const [activePost,setActivePost]=useState("");
- const [comments,setComments]=useState<Comment[]>([]);
- const [draft,setDraft]=useState("");
+ const [courseFilter,setCourseFilter]=useState("");
+ const [onlyMine,setOnlyMine]=useState(false);
+ const [feedLoaded,setFeedLoaded]=useState(false);
  const [caption,setCaption]=useState("");
  const [projectId,setProjectId]=useState("");
  const [busy,setBusy]=useState(false);
@@ -50,6 +52,8 @@ export default function CommunityPage(){
    post.project.id!=="44444444-4444-4444-8444-444444444444" &&
    !/^SAMPLE[.:\s-]/i.test(post.project.course?.title||"")
  );
+ const courseOptions=Array.from(new Map(genuinePosts.map(post=>[post.project.course.id,post.project.course.title])));
+ const shownPosts=genuinePosts.filter(post=>(!courseFilter||post.project.course.id===courseFilter)&&(!onlyMine||projects.some(p=>p.id===post.project.id)));
  const shareable=projects.filter(p=>(p.status==="APPROVED"||p.status==="PUBLISHED")&&p.ownerId===viewer?.id);
 
  useEffect(()=>{
@@ -69,42 +73,22 @@ export default function CommunityPage(){
      authenticatedApi<Project[]>("/projects",token),
      workspaceProfile<Viewer>(token)
    ]);
-   setViewer(me);setFeed(list);setProjects(mine);
+   setViewer(me);setFeed(list);setProjects(mine);setFeedLoaded(true);
  },[token]);
  useEffect(()=>{
    let active=true;
-   if(!token){setFeed([]);setViewer(null);return;}
+   setActivePost("");setFeedLoaded(false);setFeed([]);setProjects([]);setViewer(null);setCourseFilter("");setOnlyMine(false);setShowPublish(false);setCaption("");setProjectId("");
+   if(!token){setLoading(false);return;}
    setLoading(true);setError("");
    void Promise.all([
      authenticatedApi<CommunityPost[]>("/community/feed",token),
      authenticatedApi<Project[]>("/projects",token),
      workspaceProfile<Viewer>(token),
-   ]).then(([posts,mine,me])=>{if(active){setFeed(posts);setProjects(mine);setViewer(me);}})
+   ]).then(([posts,mine,me])=>{if(active){setFeed(posts);setProjects(mine);setViewer(me);setFeedLoaded(true);}})
      .catch(e=>{if(active)setError(e instanceof Error?e.message:"Could not open Community.");})
      .finally(()=>{if(active)setLoading(false);});
    return()=>{active=false;};
  },[token]);
- async function showComments(id:string){
-   if(!token)return;
-   if(activePost===id){setActivePost("");return;}
-   setError("");setBusy(true);
-   try{const items=await authenticatedApi<Comment[]>("/community/posts/"+id+"/comments",token);
-     setComments(items);setActivePost(id);
-   }catch(e){setError(e instanceof Error?e.message:"Could not load comments.");}
-   finally{setBusy(false);}
- }
- async function sendComment(e:FormEvent<HTMLFormElement>){
-   e.preventDefault();if(!token||!activePost||!draft.trim()||busy)return;
-   setBusy(true);setError("");setNotice("");
-   try{
-     await authenticatedApi("/community/posts/"+activePost+"/comments",token,{method:"POST",body:JSON.stringify({content:draft.trim()})});
-     setDraft("");
-     setComments(await authenticatedApi<Comment[]>("/community/posts/"+activePost+"/comments",token));
-     await reload();
-     setNotice("Comment posted to Community.");
-   }catch(e){setError(e instanceof Error?e.message:"Could not post the comment.");}
-   finally{setBusy(false);}
- }
  async function like(post:CommunityPost){
    if(!token||busy)return;
    setBusy(true);setError("");
@@ -129,10 +113,11 @@ export default function CommunityPage(){
    <WorkspaceNav title="Community" role={viewer?.role} guest={authReady&&!session}/>
    <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-7 sm:py-9">
      <header className="overflow-hidden rounded-[31px] bg-[#d5edc4] p-6 sm:p-10">
-       <p className="text-xs font-black uppercase tracking-[.15em] text-[#99503b]">UII COMMUNITY · ASK, ANSWER, SHARE</p>
-       <h1 className="mt-3 max-w-3xl text-3xl font-black tracking-[-.045em] text-[#163844] sm:text-5xl">A community for learning, questions, and new ideas.</h1>
-       <p className="mt-3 max-w-3xl text-sm leading-7 text-[#3d5960]">Ask questions, learn from peers and lecturers, and highlight helpful answers. Explore approved Design Thinking projects, all within UII.</p>
+       <p className="text-xs font-black uppercase tracking-[.15em] text-[#99503b]">UII COMMUNITY · GALLERY WALK</p>
+       <h1 className="mt-3 max-w-3xl text-3xl font-black tracking-[-.045em] text-[#163844] sm:text-5xl">Present. Explore. Critique. Improve.</h1>
+       <p className="mt-3 max-w-3xl text-sm leading-7 text-[#3d5960]">Explore approved team presentations and leave constructive feedback. Return to your project to decide what to improve. Questions and answers are also available below.</p>
        <div className="mt-5 flex flex-wrap gap-2">
+         <a href="#gallery-walk" className={btn}>Explore Gallery Walk <ArrowRight size={16}/></a>
          <Link href="/studio" className={btn}><Users size={17}/> Open your team in Studio <ArrowRight size={16}/></Link>
          <Link href="/learn" className="inline-flex min-h-11 items-center rounded-full border border-[#53716d] bg-white/80 px-4 text-sm font-black text-[#173445]">Back to Courses</Link>
        </div>
@@ -163,16 +148,16 @@ export default function CommunityPage(){
      </form>}
      {error&&<p role="alert" className="rounded-xl border border-[#eab9b0] bg-[#fff2ec] p-4 text-sm text-[#933d31]">{error}</p>}
      {notice&&<p role="status" className="rounded-xl border border-[#cce8d4] bg-[#e9f6ed] p-4 text-sm text-[#215944]"><Check size={17} className="mr-2 inline"/>{notice}</p>}
-     {viewer&&<CommunityQaBoard token={token} viewer={viewer}/>}
-     {viewer&&<section aria-labelledby="real-feed-heading">
+     {viewer&&<section id="gallery-walk" aria-labelledby="real-feed-heading" className="scroll-mt-20">
        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
          <div><p className="text-xs font-black uppercase tracking-[.15em] text-[#aa4831]">PROJECT SHOWCASE · VERIFIED RECORDS</p>
-           <h2 id="real-feed-heading" className="mt-1 text-xl font-black text-[#173445] sm:text-2xl">Projects shared on UII</h2></div>
-         <span className="rounded-full bg-[#f0f6ed] px-3 py-2 text-xs font-bold text-[#43605a]">{genuinePosts.length} published projects</span>
+           <h2 id="real-feed-heading" className="mt-1 text-xl font-black text-[#173445] sm:text-2xl">Gallery Walk · Shared projects</h2></div>
+         <span className="rounded-full bg-[#f0f6ed] px-3 py-2 text-xs font-bold text-[#43605a]">{feedLoaded ? genuinePosts.length+" published projects" : "Project count unavailable"}</span>
        </div>
        {loading&&<WorkspaceLoading label="Loading community projects…"/>}
-       {!loading&&genuinePosts.length===0&&<p className="rounded-2xl border border-[#dce9dd] bg-white p-5 text-sm leading-7 text-[#567077]">No approved projects have been shared yet. The two examples below are fictional.</p>}
-       <div className="grid gap-4 lg:grid-cols-2">{genuinePosts.map((post,index)=>(
+       {!loading&&feedLoaded&&genuinePosts.length===0&&<p className="rounded-2xl border border-[#dce9dd] bg-white p-5 text-sm leading-7 text-[#567077]">No approved projects have been shared yet. The two examples below are fictional.</p>}
+       {feedLoaded&&<div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-[#dce6de] bg-white p-3"><label className="min-w-0 flex-1 text-sm font-bold">Filter by course<select value={courseFilter} onChange={e=>{setCourseFilter(e.target.value);}} className="mt-1 min-h-11 w-full rounded-lg border px-2"><option value="">All shared courses</option>{courseOptions.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label><label className="flex min-h-11 items-center gap-2 text-sm font-bold"><input type="checkbox" checked={onlyMine} onChange={e=>setOnlyMine(e.target.checked)}/> My accessible projects</label><p role="status" className="w-full text-xs text-[#46616b]">{shownPosts.length} matching presentations · Visible to signed-in Community members, not restricted to this course.</p></div>}
+       <div className="grid gap-4 lg:grid-cols-2">{shownPosts.map((post,index)=>(
          <article key={post.id} className="overflow-hidden rounded-[24px] border border-[#dce5dd] bg-white shadow-sm">
            <div className="p-5 sm:p-6" style={{backgroundColor:colors[index%colors.length]}}>
              <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-wide text-[#7b4336]"><span>PUBLISHED · REAL PROJECT</span><span>• {post.project.currentStage}</span></div>
@@ -187,32 +172,18 @@ export default function CommunityPage(){
                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#d5e1db] px-3 text-xs font-black text-[#193e47]">
                  <Heart size={16} fill={post.reactions.some(x=>x.userId===viewer.id&&x.type==="LIKE")?"#db6a61":"none"}/> {post._count.reactions} reactions
                </button>
-               <button type="button" disabled={busy} onClick={()=>void showComments(post.id)} aria-expanded={activePost===post.id}
+               <button type="button" disabled={busy} onClick={()=>{if(activePost===post.id){if(window.confirm("Close feedback? Any unposted draft will be discarded."))setActivePost("");}else{if(!activePost||window.confirm("Switch presentation? Any unposted draft will be discarded."))setActivePost(post.id);}}} aria-expanded={activePost===post.id}
                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#d5e1db] px-3 text-xs font-black">
-                 <MessageCircle size={16}/> {post._count.comments} comments
+                 <MessageCircle size={16}/> {post._count.comments} feedback · {activePost===post.id?"Close":"Open critique"}
                </button>
-               <Link className="inline-flex min-h-11 items-center gap-1 text-xs font-black text-[#173445] underline" href={"/studio?course="+encodeURIComponent(post.project.course.id)+"&mode="+post.project.currentStage}>Explore in Studio <ArrowRight size={14}/></Link>
+               {projects.some(p=>p.id===post.project.id)&&<Link className="inline-flex min-h-11 items-center gap-1 text-xs font-black text-[#173445] underline" href={"/evidence?projectId="+encodeURIComponent(post.project.id)}>Open project evidence <ArrowRight size={14}/></Link>}
              </div>
-             {activePost===post.id&&<section className="space-y-3 rounded-2xl border border-[#dce6de] bg-[#f7f9f4] p-3" aria-label={"Project discussion: "+post.project.title}>
-               {comments.length===0&&<p className="text-xs text-[#697b7a]">No comments yet. Ask the first question.</p>}
-               {comments.map(c=><div key={c.id} className="rounded-xl bg-white p-3">
-                 <p className="text-xs font-black text-[#284650]">{c.author?.fullName} · {c.author?.role}</p>
-                 <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{c.content}</p>
-                 {c.replies?.map(reply=><div key={reply.id} className="ml-4 mt-2 rounded-lg bg-[#e7f5ed] p-2 text-sm">
-                   <strong className="text-xs">{reply.author?.fullName}:</strong> <span>{reply.content}</span>
-                 </div>)}
-               </div>)}
-               <form onSubmit={e=>void sendComment(e)} className="space-y-2">
-                 <label className="block text-xs font-black" htmlFor={"comment-"+post.id}>Comment or ask your lecturer</label>
-                 <textarea required id={"comment-"+post.id} maxLength={2000} rows={3} value={draft} onChange={e=>setDraft(e.target.value)}
-                   placeholder="Has your team tested this assumption with users?" className="w-full resize-y rounded-xl border border-[#cdded4] bg-white p-3 text-base"/>
-                 <button disabled={!draft.trim()||busy} className={btn}><Send size={16}/> Post comment</button>
-               </form>
-             </section>}
+             {activePost===post.id&&<GalleryCritique key={viewer.id+":"+post.id} postId={post.id} projectId={post.project.id} token={token} viewer={viewer} canReflect={projects.some(p=>p.id===post.project.id)} onCount={count=>setFeed(old=>old.map(item=>item.id===post.id?{...item,_count:{...item._count,comments:count}}:item))}/>}
            </div>
          </article>
        ))}</div>
      </section>}
+     {viewer&&<CommunityQaBoard token={token} viewer={viewer}/>}
      <section aria-labelledby="samples-heading" className="space-y-4">
        <div><p className="text-xs font-black uppercase tracking-[.14em] text-[#aa4d34]">HOW IT WORKS · DEMO ONLY</p>
          <h2 id="samples-heading" className="mt-1 text-xl font-black text-[#173445] sm:text-2xl">Imagine two teams learning Design Thinking together</h2></div>
