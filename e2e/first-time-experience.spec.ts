@@ -43,6 +43,18 @@ test('first-time visitor can understand the purpose and find the classroom entry
  await expect(page.getByRole('heading',{name:'Continue to your classroom'})).toBeVisible();
 });
 
+test('homepage connects all five modes to the live learning workspace',async({page})=>{
+ test.skip(!!process.env.E2E_BASE_URL,'Local fixture only');
+ await page.goto('/');
+ const nav=page.getByRole('navigation',{name:'Live learning topics'});
+ for(const [label,topic] of [['Empathize','empathy'],['Define','framing'],['Ideate','ideation'],['Prototype','prototyping'],['Test','iteration']]){
+  await expect(nav.getByRole('link',{name:label,exact:true})).toHaveAttribute('href','/learn?topic='+topic);
+ }
+ await nav.getByRole('link',{name:'Empathize',exact:true}).click();
+ await expect(page).toHaveURL(/\\/learn\\?topic=empathy$/);
+ await expect(page.getByRole('heading',{name:'Continue exploring Empathize'})).toBeVisible();
+});
+
 test('pilot invitation preserves intent in Google redirect',async({page})=>{
  test.skip(!!process.env.E2E_BASE_URL,'Local OAuth fixture only');
  await page.route('https://example.supabase.co/auth/v1/authorize?**',route=>route.fulfill({body:'OAuth fixture'}));
