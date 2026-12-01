@@ -12,6 +12,7 @@ const login: Guide = {
   href: "/learn", action: "Open Sign in",
 };
 const student: Guide[] = [
+  { question: "What should I do first in my class?", steps: ["Open Classroom. Check your verified account, course and team.", "Follow the recommended next action. If your team is missing, ask your lecturer to confirm your enrollment and invitation. Do not create an unrelated team for a class assignment."], href: "/classroom", action: "Find my next action" },
   { question: "Where do I start or resume learning?", steps: ["Open Courses, choose an available course, and select Enroll.", "Use Dashboard to resume your next lesson. Mark it complete when finished to save progress."], href: "/learn#course-catalog", action: "Find a course" },
   { question: "How do I join a project team?", steps: ["Enroll first, then open Projects and choose a related challenge.", "Create a team or accept an invitation. Choose a Design Thinking activity appropriate to your project stage."], href: "/studio", action: "Open Projects" },
   { question: "Where do I submit work and read feedback?", steps: ["In Evidence & Feedback, choose your project and save a file or team notes.", "Select evidence versions to submit. When feedback arrives, open Notifications to review and revise."], href: "/evidence", action: "Open Evidence" },
