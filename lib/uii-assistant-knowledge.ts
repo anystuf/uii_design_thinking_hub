@@ -8,6 +8,8 @@ export type GuideTopic = {
 };
 const all:readonly HubRole[]=["GUEST","STUDENT","LECTURER","MENTOR","ADMIN"];
 export const GUIDE_TOPICS:readonly GuideTopic[]=[
+  {id:"classroom-start",title:"Find your first classroom task",keys:["what should i do first","my class","classroom pilot","first time","find my team","where is my assignment","lop hoc","viec dau tien"],href:"/classroom",action:"Open Classroom",status:"available",roles:all,summary:"If you are here for a class, use the classroom entry on the homepage or the lecturer-approved pilot guide. Sign in, then Classroom verifies your account, enrollments, teams and saved work before suggesting a next step. A link does not grant enrollment or teacher permissions. The pilot uses dedicated test accounts and teams only.",steps:["Open Classroom and sign in with your approved account","Follow the displayed next action; if your course or team is missing, ask your lecturer to check your enrollment or invitation","For the controlled First Findings pilot, use the lecturer-approved test team; save evidence before explicitly submitting a snapshot"]},
+  {id:"why-design-thinking",title:"Why Design Thinking matters",keys:["why design thinking","why learn design thinking","why should i learn","tai sao design thinking","tai sao hoc tu duy thiet ke"],href:"/demo",action:"Try a Design Thinking exercise",status:"demo",roles:all,summary:"Design Thinking helps people understand real needs, explore alternatives and test assumptions before investing in a solution. It complements technical knowledge and is not a guarantee of success. The homepage offers a short optional problem-first scenario without saving academic progress.",steps:["Start with a real problem and listen to affected people","Use evidence to frame the problem, then explore and test alternative solutions","Revisit any mode when new evidence changes your understanding"]},
   {id:"about",title:"Giới thiệu UII và luồng sử dụng",
     keys:["gioi thieu","uii","la gi","website","bat dau","user flow","huong dan su dung","welcome"],
     href:"/",action:"Về trang chủ",status:"available",roles:all,
@@ -135,6 +137,9 @@ export function findGuideTopics(question:string,role:HubRole,count=5):GuideTopic
 }
 export type GuideReply={text:string;links:{href:string;label:string}[]};
 export function deterministicGuide(query:string,role:HubRole,path="/"):GuideReply {
+  const normalized=normalizeGuide(query);
+  if(normalized.includes("why design thinking") || normalized.includes("why learn design thinking")) { const topic=GUIDE_TOPICS.find(t=>t.id==="why-design-thinking")!; return {text:topic.summary+"\n\n"+topic.steps.map((s,i)=>(i+1)+". "+s).join("\n"),links:[{href:topic.href,label:topic.action}]}; }
+  if(normalized.includes("what should i do first") || normalized.includes("classroom pilot") || normalized.includes("find my team") || normalized.includes("where is my assignment")) { const topic=GUIDE_TOPICS.find(t=>t.id==="classroom-start")!; return {text:topic.summary+"\n\n"+topic.steps.map((s,i)=>(i+1)+". "+s).join("\n"),links:[{href:topic.href,label:topic.action},{href:"/pilot",label:"Read the controlled pilot guide"}]}; }
   if(isPedagogicalRequest(query) && !/(cong dong|quora|hoi dap|dat cau hoi|dang cau hoi|bai dang|binh chon|upvote|thao luan)/.test(normalizeGuide(query)))return {text:pedagogicalFallback(query),links:[{href:"/demo",label:"Thử hoạt động học tập"}]};
   if(isPersonalProgress(query))return {text:"Mình chỉ có thể thông báo tiến độ cá nhân sau khi tài khoản và dữ liệu được xác thực. Hãy đăng nhập và xem Tổng quan hoặc Khóa học; mình sẽ không tự đoán điểm hoặc phần trăm.",links:[{href:"/dashboard",label:"Xem tiến độ thật"}]};
   const matched=findGuideTopics(query,role,3);
