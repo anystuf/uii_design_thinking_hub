@@ -116,6 +116,13 @@ export function UIIPublicLanding() {
               <Link href="/demo" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#203d45] px-5 text-sm font-extrabold hover:bg-white">Explore the demo <ArrowUpRight size={17}/></Link>
             </div>
             <NonLinearModes />
+            <section aria-labelledby="live-mode-heading" className="mt-6 rounded-2xl border border-[#b9cbd0] bg-white p-5 sm:p-6">
+              <h3 id="live-mode-heading" className="text-lg font-black text-[#173445]">Continue in your learning workspace</h3>
+              <p className="mt-2 text-sm leading-6 text-[#405861]">The infinity map opens free examples. If you are taking a real class, choose a topic below to find published courses and apply what you learn to your team project.</p>
+              <nav aria-label="Live learning topics" className="mt-4 flex flex-wrap gap-2">
+                {([{label:"Empathize",topic:"empathy"},{label:"Define",topic:"framing"},{label:"Ideate",topic:"ideation"},{label:"Prototype",topic:"prototyping"},{label:"Test",topic:"iteration"}]).map(({label,topic})=><Link key={topic} href={"/learn?topic="+topic} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#173445] px-4 text-sm font-bold text-[#173445] hover:bg-[#eaf5ed] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{label}<ArrowRight size={15} aria-hidden="true"/></Link>)}
+              </nav>
+            </section>
             <div className="mt-6 flex items-center justify-between gap-4 rounded-2xl bg-white p-5 text-sm font-semibold text-[#415962] sm:p-6">
               <span><MousePointer2 className="mr-2 inline text-[#ed513c]" size={19}/> The Design Thinking map guides your learning; you can revisit any stage.</span>
               <span className="shrink-0 rounded-full bg-[#e9f5df] px-3 py-1.5 text-xs font-black text-[#276045]">NON-LINEAR</span>
