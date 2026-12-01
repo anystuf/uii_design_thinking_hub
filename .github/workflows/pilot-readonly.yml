@@ -20,10 +20,10 @@ jobs:
       E2E_STAGING_FRONTEND_ORIGIN: https://uii-dt-thanh-pilot.vercel.app
       E2E_STAGING_API_ORIGIN: https://usi-design-thinking-api-staging.onrender.com
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1 (Node 24 action runtime)
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0 (Node 24 action runtime)
         with:
           node-version: "22"
           cache: npm
@@ -37,7 +37,7 @@ jobs:
       - name: Install Chrome for fixture-only learner and recovery journey tests
         run: npx playwright install --with-deps chrome
       - name: Test student learning, First Findings, password recovery and pilot UX
-        run: npx playwright test e2e/pilot-instructions.spec.ts e2e/recovery-hardening.spec.ts e2e/classroom-first-findings.spec.ts e2e/student-feedback-learning.spec.ts e2e/workspace-auth.spec.ts e2e/login-compat.spec.ts e2e/pilot-a11y.spec.ts --reporter=line
+        run: npx playwright test e2e/pilot-instructions.spec.ts e2e/recovery-hardening.spec.ts e2e/classroom-first-findings.spec.ts e2e/student-feedback-learning.spec.ts e2e/workspace-auth.spec.ts e2e/login-compat.spec.ts e2e/pilot-a11y.spec.ts e2e/studio-self-guided.spec.ts e2e/gallery-walk.spec.ts --reporter=line
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: local-layout-check
