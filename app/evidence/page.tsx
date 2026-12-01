@@ -349,8 +349,9 @@ export default function EvidenceStudioPage() {
                     </div>
                   </section>
 
-                  <section className={panel}>
+                  <section id="iteration-notes" className={panel+" scroll-mt-20"}>
                     <h3 className="mb-3 text-lg font-bold">Iteration notes</h3>
+                    <p className="mb-3 text-sm text-slate-600">Use feedback to decide what to test next. <Link href="/community#gallery-walk" className="font-bold underline">Review Gallery Walk feedback</Link>. Keep private research and interview details out of Community.</p>
                     <div className="space-y-2">
                       {iterations.map((item) => <div key={item.id} className="rounded-lg bg-[#f6f8fc] p-3 text-sm">
                         <p className="font-semibold">{item.mode || 'Project'} · {item.reason}</p>
@@ -359,9 +360,9 @@ export default function EvidenceStudioPage() {
                       {!iterations.length && <p className="text-sm text-slate-600">No iteration notes yet.</p>}
                     </div>
                     {canWrite && <form onSubmit={(event) => void recordIteration(event)} className="mt-4 space-y-3">
-                      <textarea required maxLength={2500} rows={2} className={input} placeholder="Why is a change needed?" value={iterationReason} onChange={(e) => setIterationReason(e.target.value)}/>
-                      <textarea required maxLength={2500} rows={2} className={input} placeholder="What will your team test next?" value={iterationDecision} onChange={(e) => setIterationDecision(e.target.value)}/>
-                      <button disabled={busy} className={secondary}>+ Ghi iteration</button>
+                      <textarea required maxLength={2500} rows={2} className={input} aria-label="Why is a change needed?" placeholder="Why is a change needed?" value={iterationReason} onChange={(e) => setIterationReason(e.target.value)}/>
+                      <textarea required maxLength={2500} rows={2} className={input} aria-label="What will your team test next?" placeholder="What will your team test next?" value={iterationDecision} onChange={(e) => setIterationDecision(e.target.value)}/>
+                      <button disabled={busy} className={secondary}>Save iteration note</button>
                     </form>}
                   </section>
                 </div>
