@@ -7,7 +7,7 @@ import { ProjectDiscussion } from '@/components/project-discussion';
 import { ExternalCollaborationBoard } from '@/components/external-collaboration-board';
 import { SampleTeamGallery } from '@/components/learning-stage-workbench';
 import { StudioGuidedJourney } from '@/components/studio-guided-journey';
-import { NonLinearModes, type JourneyMode } from '@/components/non-linear-modes';
+import { VisualProjectJourney } from '@/components/visual-project-journey';
 import { activityFieldFilled, parseCrazyEight, serializeCrazyEight } from '@/lib/activity-canvas';
 import { getStudioGuidedStep } from '@/lib/studio-guidance';
 import { guideForStage } from '@/lib/stage-experience';
@@ -48,7 +48,6 @@ type ProjectActivity = {
   mode: Mode; status: 'DRAFT' | 'COMPLETED'; createdAt: string; updatedAt: string;
 };
 
-const JOURNEY_STAGE: Record<JourneyMode, Mode> = { empathy:'EMPATHIZE', framing:'DEFINE', ideation:'IDEATE', prototyping:'PROTOTYPE', iteration:'TEST' };
 const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: 'EMPATHIZE', label: 'Empathize', hint: 'Understand real users' },
   { id: 'DEFINE', label: 'Define', hint: 'Synthesize the core need' },
@@ -665,6 +664,7 @@ export default function DesignStudioPage() {
                           </details>
                         </section>
 
+                        <VisualProjectJourney key={accountScope+":"+team.id} projectId={team.id} token={token} activities={activities} stage={mode} onSelect={selectMode} disabled={busy || canvasSaving}/>
                         <ProjectDiscussion projectId={team.id} token={token} viewerId={user.id}/>
                         <details className="rounded-2xl border border-[#dae5de] bg-white p-4">
                           <summary className="min-h-11 cursor-pointer text-sm font-bold text-[#365d57]">External collaboration board · optional</summary>
@@ -680,7 +680,6 @@ export default function DesignStudioPage() {
                               </button>
                             ))}
                           </div>
-                          <details className="mb-5 rounded-xl border border-[#d2dcd6] bg-[#faf8f1] p-3"><summary className="min-h-11 cursor-pointer font-bold focus-visible:outline-2">Explore the infinity journey</summary><NonLinearModes compact onSelect={next => selectMode(JOURNEY_STAGE[next])}/></details>
                           <h3 className="text-xl font-extrabold">{MODES.find((m) => m.id === mode)?.label} Workspace</h3>
                           <p className="mt-2 text-sm font-bold text-[#274951]">{guideForStage(mode).question}</p>
                           <p className="mt-1 text-xs leading-6 text-[#65757a]">Deliverable: {guideForStage(mode).deliverable}</p>
