@@ -14,13 +14,13 @@ type ApiReply = {answer:string;mode:string;links?:LinkItem[];role?:HubRole;verif
 type ApiStatus = {assistant:"configured"|"gemini"|"guided";deployment:string;modelConfigured:boolean;connectionVerified?:boolean};
 
 const sampleQuestions: Record<HubRole,string[]> = {
-  GUEST:["What can I do on UII?","How do I request lecturer access?","What is currently available?","Try a Design Thinking lesson"],
+  GUEST:["What should I do first?","Why Design Thinking?","How do I request lecturer access?","Try a Design Thinking lesson"],
   STUDENT:["What's my learning progress?","Where can I practise quizzes?","How do I submit evidence?","Turn on Focus Mode"],
   LECTURER:["How do I create a quiz?","Create and publish a course","Where do I use the rubric?","Current platform status"],
   ADMIN:["View user accounts","How do I grant lecturer access?","Course creation workflow","Current platform status"],
   MENTOR:["View my projects","How can I review a project?","Guide to Design Studio","Current platform status"],
 };
-const validLinks=new Set(["/","/learn","/demo","/dashboard","/studio","/evidence","/notifications","/review","/admin","/classroom","/classroom/first-findings"]);
+const validLinks=new Set(["/","/learn","/demo","/dashboard","/studio","/evidence","/notifications","/review","/admin","/classroom","/classroom/first-findings","/pilot"]);
 
 export function respondToGuide(message:string,role:HubRole="GUEST",path="/"): {text:string;href?:string;action?:string} {
   const answer=deterministicGuide(message,role,path);
@@ -170,7 +170,7 @@ export function WorkspaceChatbot() {
       <div className="shrink-0 border-t border-[#e1e9e4] bg-white p-3">
         <p className="mb-2 text-xs font-extrabold text-[#486675]">Try asking</p>
         <div className="mb-3 flex max-h-24 flex-wrap gap-2 overflow-auto">
-          {sampleQuestions[role].map(suggestion=><button key={suggestion} type="button" disabled={busy}
+          {(pathname.startsWith("/classroom") || pathname==="/pilot" ? ["What should I do first?","Find my team","How do I submit evidence?","Why Design Thinking?"] : sampleQuestions[role]).map(suggestion=><button key={suggestion} type="button" disabled={busy}
             onClick={()=>void send(suggestion)}
             className="min-h-9 rounded-full border border-[#d9e5e2] bg-[#f2f7f5] px-3 py-1 text-xs font-semibold text-[#22516a] hover:bg-[#e3f0e9] disabled:opacity-40">{suggestion}</button>)}
         </div>
