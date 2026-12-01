@@ -458,12 +458,15 @@ export default function LearningFoundationPage() {
           </section>}
 
           {user.role === 'STUDENT' && learningView === 'overview' && <section aria-labelledby="learning-journey-map" className="rounded-[24px] border border-[#d2dcd6] bg-[#faf8f1] p-4 sm:p-6">
-            <h2 id="learning-journey-map" className="text-2xl font-black tracking-tight text-[#173445]">One journey. No fixed path.</h2>
-            <p className="mt-2 text-sm leading-6 text-[#46616b]">Choose any mode to open a matching lesson in your selected course, or browse related published course topics. You can always return to your assigned work.</p>
-            <details className="mt-3" open={!course ? true : undefined}>
-              <summary className="min-h-11 cursor-pointer font-bold text-[#173445] focus-visible:outline-2 focus-visible:outline-offset-2">Explore the five learning modes</summary>
-              <NonLinearModes compact onSelect={chooseJourneyMode}/>
-            </details>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 id="learning-journey-map" className="text-2xl font-black tracking-tight text-[#173445]">One journey. Start anywhere.</h2>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-[#405d64]">Choose a mode to jump to a lesson or find related courses. Your assigned work stays available.</p>
+              </div>
+            </div>
+            <div className="mt-3" aria-label="Choose a Design Thinking learning mode">
+              <NonLinearModes compact onSelect={chooseJourneyMode} selectedMode={topic && topic !== 'foundations' ? topic : undefined} disabled={busy}/>
+            </div>
           </section>}
 
           <section id="course-catalog" className="scroll-mt-4 space-y-4" aria-labelledby="course-catalog-title">
