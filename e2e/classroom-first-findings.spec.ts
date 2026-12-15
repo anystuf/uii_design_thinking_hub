@@ -40,7 +40,7 @@ test('teacher board never turns missing API state into completed', () => {
 test('Activity 2 never exposes student form without authenticated student role', async ({ page }) => {
   await page.goto('/classroom/first-findings');
   await expect(page.getByRole('heading', { name: 'Activity 2 · First Findings' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in to continue' })).toHaveAttribute('href', '/learn');
+  await expect(page.getByRole('link', { name: 'Sign in to continue' })).toHaveAttribute('href', '/learn?entry=pilot');
   await expect(page.getByRole('button', { name: 'Save Activity 2 Evidence' })).toHaveCount(0);
 });
 
